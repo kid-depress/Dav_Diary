@@ -10,6 +10,7 @@ import 'package:diary/ui/home/home_shell.dart';
 import 'package:diary/ui/settings/settings_page.dart';
 import 'package:diary/ui/settings/trash_page.dart';
 import 'package:diary/ui/widgets/entry_card.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -63,7 +64,13 @@ class DemoState extends ChangeNotifier implements DiaryAppState {
   @override
   String get dailyQuoteText => '慢慢走，沿途的风景也值得收藏。';
   @override
-  bool get dailyQuoteEnabled => true;
+  bool dailyQuoteEnabled = true;
+  @override
+  Future<void> setDailyQuoteEnabled(bool enabled) async {
+    dailyQuoteEnabled = enabled;
+    notifyListeners();
+  }
+
   @override
   String homeLayoutMode = 'grid';
   @override
@@ -132,6 +139,59 @@ void setSize(WidgetTester tester, Size size) {
 }
 
 void main() {
+  testWidgets('journal quote follows the setting in the upper left', (
+    tester,
+  ) async {
+    final state = DemoState();
+    setSize(tester, const Size(360, 740));
+    await tester.pumpWidget(demo(state));
+    await tester.pumpAndSettle();
+    final quote = find.text(state.dailyQuoteText);
+    expect(quote, findsOneWidget);
+    expect(
+      tester.getRect(quote).right,
+      lessThan(tester.getRect(find.byTooltip('搜索日记')).left),
+    );
+    final listTop = tester.getRect(find.text('全部日记')).top;
+    expect(tester.getRect(quote).bottom, lessThan(listTop));
+    expect(listTop, lessThan(120));
+    await state.setDailyQuoteEnabled(false);
+    await tester.pumpAndSettle();
+    expect(quote, findsNothing);
+    expect(find.text('Kidiary'), findsOneWidget);
+    await state.setDailyQuoteEnabled(true);
+    tester.view.physicalSize = const Size(1152, 680);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(quote).right,
+      lessThan(tester.getRect(find.byType(TextField)).left),
+    );
+  });
+
+  testWidgets('mobile navigation stays fixed with new entry above it', (
+    tester,
+  ) async {
+    setSize(tester, const Size(390, 844));
+    await tester.pumpWidget(demo(DemoState()));
+    await tester.pumpAndSettle();
+    final bar = find.ancestor(
+      of: find.text('日记'),
+      matching: find.byType(GlassPanel),
+    );
+    final bounds = tester.getRect(bar);
+    final create = find.byTooltip('写日记');
+    expect(tester.getRect(create).bottom, lessThan(bounds.top));
+    for (final label in ['日历', '设置', '日记']) {
+      await tester.tap(find.descendant(of: bar, matching: find.text(label)));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(bar), bounds);
+      expect(create, label == '日记' ? findsOneWidget : findsNothing);
+    }
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorPage), findsOneWidget);
+  });
+
   testWidgets(
     'scroll and sync overlays leave visible cards mounted and unchanged',
     (tester) async {
@@ -152,6 +212,12 @@ void main() {
       scroll.jumpTo(380);
       await tester.pumpAndSettle();
       expect(find.byTooltip('回到顶部'), findsOneWidget);
+      expect(
+        tester
+            .getRect(find.byTooltip('回到顶部'))
+            .overlaps(tester.getRect(find.byTooltip('写日记'))),
+        isFalse,
+      );
       expect(find.byType(BackdropFilter), findsNothing);
       expect(tester.widget<EntryCard>(card), same(original));
       state.setSyncing(true);

@@ -1,7 +1,6 @@
 import 'package:diary/app/app_state.dart';
 import 'package:diary/app/i18n.dart';
 import 'package:diary/data/models/diary_entry.dart';
-import 'package:diary/ui/home/day_banner.dart';
 import 'package:diary/ui/motion/motion_spec.dart';
 import 'package:diary/ui/widgets/entry_card.dart';
 import 'package:diary/ui/widgets/surfaces.dart';
@@ -85,17 +84,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final (allEntries, layout, quote) = context.select(
-      (DiaryAppState state) => (
-        state.entries,
-        state.homeLayoutMode,
-        state.dailyQuoteEnabled ? state.dailyQuoteText : '',
-      ),
+    final (allEntries, layout) = context.select(
+      (DiaryAppState state) => (state.entries, state.homeLayoutMode),
     );
     final query = widget.query.trim().toLowerCase();
     final entries = _filterEntries(allEntries, query);
     final list = layout == 'list';
     final wide = MediaQuery.sizeOf(context).width >= 840;
+    // Leave room to scroll the last entry above the floating controls.
+    const mobileBottomInset = 164.0;
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final label = query.isEmpty
@@ -122,99 +119,88 @@ class _HomePageState extends State<HomePage> {
               physics: const AlwaysScrollableScrollPhysics(),
               controller: _scrollController,
               slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: padding),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      children: [
-                        if (query.isEmpty)
-                          RepaintBoundary(child: DayBanner(quote: quote)),
-                        if (entries.isNotEmpty)
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              2,
-                              query.isEmpty ? 20 : 0,
-                              0,
-                              14,
-                            ),
+                if (entries.isNotEmpty)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(padding + 2, 0, padding, 14),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        children: [
+                          Expanded(
                             child: Row(
                               children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          label,
-                                          style: theme.textTheme.titleLarge,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Text(
-                                        '${entries.length}',
-                                        style: theme.textTheme.titleMedium!
-                                            .copyWith(color: c.primary),
-                                      ),
-                                    ],
+                                Flexible(
+                                  child: Text(
+                                    label,
+                                    style: theme.textTheme.titleLarge,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                Material(
-                                  shape: const StadiumBorder(),
-                                  color: c.surfaceContainerLowest,
-                                  child: Row(
-                                    children: [
-                                      for (final mode in ['grid', 'list'])
-                                        IconButton(
-                                          tooltip: mode == 'grid'
-                                              ? tr(
-                                                  context,
-                                                  zh: '网格视图',
-                                                  en: 'Grid view',
-                                                )
-                                              : tr(
-                                                  context,
-                                                  zh: '列表视图',
-                                                  en: 'List view',
-                                                ),
-                                          isSelected: layout == mode,
-                                          style: IconButton.styleFrom(
-                                            backgroundColor: layout == mode
-                                                ? Color.lerp(
-                                                    c.surfaceContainerLowest,
-                                                    c.primary,
-                                                    .16,
-                                                  )
-                                                : Colors.transparent,
-                                            foregroundColor: layout == mode
-                                                ? c.primary
-                                                : c.onSurfaceVariant,
-                                          ),
-                                          icon: Icon(
-                                            mode == 'grid'
-                                                ? LucideIcons.layoutGrid
-                                                : LucideIcons.list,
-                                            size: 18,
-                                          ),
-                                          onPressed: () => context
-                                              .read<DiaryAppState>()
-                                              .setHomeLayoutMode(mode),
-                                        ),
-                                    ],
+                                const SizedBox(width: 10),
+                                Text(
+                                  '${entries.length}',
+                                  style: theme.textTheme.titleMedium!.copyWith(
+                                    color: c.primary,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                      ],
+                          Material(
+                            shape: const StadiumBorder(),
+                            color: c.surfaceContainerLowest,
+                            child: Row(
+                              children: [
+                                for (final mode in ['grid', 'list'])
+                                  IconButton(
+                                    tooltip: mode == 'grid'
+                                        ? tr(
+                                            context,
+                                            zh: '网格视图',
+                                            en: 'Grid view',
+                                          )
+                                        : tr(
+                                            context,
+                                            zh: '列表视图',
+                                            en: 'List view',
+                                          ),
+                                    isSelected: layout == mode,
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: layout == mode
+                                          ? Color.lerp(
+                                              c.surfaceContainerLowest,
+                                              c.primary,
+                                              .16,
+                                            )
+                                          : Colors.transparent,
+                                      foregroundColor: layout == mode
+                                          ? c.primary
+                                          : c.onSurfaceVariant,
+                                    ),
+                                    icon: Icon(
+                                      mode == 'grid'
+                                          ? LucideIcons.layoutGrid
+                                          : LucideIcons.list,
+                                      size: 18,
+                                    ),
+                                    onPressed: () => context
+                                        .read<DiaryAppState>()
+                                        .setHomeLayoutMode(mode),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 if (entries.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: wide ? 24 : 92),
+                      padding: EdgeInsets.only(
+                        bottom: wide ? 24 : mobileBottomInset,
+                      ),
                       child: Center(
                         child: query.isNotEmpty
                             ? EmptyMessage(
@@ -263,7 +249,7 @@ class _HomePageState extends State<HomePage> {
                       padding,
                       0,
                       padding,
-                      wide ? 34 : 112,
+                      wide ? 34 : mobileBottomInset,
                     ),
                     sliver: SliverMasonryGrid.count(
                       key: ValueKey(columns),

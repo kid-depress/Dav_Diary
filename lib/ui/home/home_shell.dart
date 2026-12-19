@@ -81,6 +81,19 @@ class _HomeShellState extends State<HomeShell> {
       index: _index,
       onSelect: _select,
     );
+    final backToTop = ValueListenableBuilder<bool>(
+      valueListenable: _showTop,
+      builder: (_, visible, button) =>
+          visible ? button! : const SizedBox.shrink(),
+      child: GlassPanel(
+        radius: 24,
+        child: IconButton(
+          tooltip: tr(context, zh: '回到顶部', en: 'Back to top'),
+          onPressed: () => setState(() => _scrollSignal++),
+          icon: const Icon(LucideIcons.arrowUp),
+        ),
+      ),
+    );
     final inSearch =
         _index == 0 && !wide && (_searching || _search.text.isNotEmpty);
     final searchBox = TextField(
@@ -201,8 +214,11 @@ class _HomeShellState extends State<HomeShell> {
                                   Expanded(
                                     child: inSearch
                                         ? searchBox
-                                        : _index == 0 && !wide
-                                        ? const _Brand()
+                                        : _index == 0
+                                        ? _JournalHeader(
+                                            wide: wide,
+                                            title: header[0],
+                                          )
                                         : Text(
                                             header[_index],
                                             style:
@@ -276,24 +292,8 @@ class _HomeShellState extends State<HomeShell> {
                         : const SizedBox.shrink(),
                   ),
                 ),
-                if (_index == 0)
-                  Positioned(
-                    right: 22,
-                    bottom: wide ? 24 : 102,
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _showTop,
-                      builder: (_, visible, button) =>
-                          visible ? button! : const SizedBox.shrink(),
-                      child: GlassPanel(
-                        radius: 24,
-                        child: IconButton(
-                          tooltip: tr(context, zh: '回到顶部', en: 'Back to top'),
-                          onPressed: () => setState(() => _scrollSignal++),
-                          icon: const Icon(LucideIcons.arrowUp),
-                        ),
-                      ),
-                    ),
-                  ),
+                if (wide && _index == 0)
+                  Positioned(right: 22, bottom: 24, child: backToTop),
                 if (!wide && MediaQuery.viewInsetsOf(context).bottom == 0)
                   Positioned(
                     left: 14,
@@ -302,50 +302,35 @@ class _HomeShellState extends State<HomeShell> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 410),
-                        child: Row(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(child: GlassPanel(child: navigation)),
-                            AnimatedSize(
-                              duration: MotionSpec.reduceMotion(context)
-                                  ? Duration.zero
-                                  : MotionSpec.medium2,
-                              curve: MotionSpec.emphasizedDecelerate,
-                              alignment: Alignment.centerRight,
-                              clipBehavior: Clip.none,
-                              child: _index != 0
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsets.only(left: 12),
-                                      child: PressableScale(
-                                        pressedScale: .9,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: c.primary.withValues(
-                                                  alpha: .26,
-                                                ),
-                                                offset: const Offset(0, 7),
-                                                blurRadius: 16,
-                                              ),
-                                            ],
-                                          ),
-                                          child: IconButton.filled(
-                                            tooltip: write,
-                                            onPressed: _openEditor,
-                                            style: IconButton.styleFrom(
-                                              fixedSize: const Size.square(62),
-                                            ),
-                                            icon: const Icon(
-                                              LucideIcons.squarePen,
-                                              size: 25,
-                                            ),
-                                          ),
-                                        ),
+                            if (_index == 0)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: 4,
+                                  bottom: 14,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    backToTop,
+                                    const SizedBox(width: 12),
+                                    FloatingActionButton(
+                                      tooltip: write,
+                                      onPressed: _openEditor,
+                                      backgroundColor: c.primary,
+                                      foregroundColor: c.onPrimary,
+                                      shape: const CircleBorder(),
+                                      child: const Icon(
+                                        LucideIcons.squarePen,
+                                        size: 24,
                                       ),
                                     ),
-                            ),
+                                  ],
+                                ),
+                              ),
+                            GlassPanel(child: navigation),
                           ],
                         ),
                       ),
@@ -355,6 +340,55 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _JournalHeader extends StatelessWidget {
+  const _JournalHeader({required this.wide, required this.title});
+
+  final bool wide;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final quote = context.select(
+      (DiaryAppState state) =>
+          state.dailyQuoteEnabled ? state.dailyQuoteText.trim() : '',
+    );
+    final theme = Theme.of(context);
+    if (quote.isEmpty) {
+      return wide
+          ? Text(
+              title,
+              style: theme.textTheme.headlineMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          : const _Brand();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Row(
+        children: [
+          Icon(LucideIcons.quote, size: 19, color: theme.colorScheme.primary),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Tooltip(
+              message: quote,
+              excludeFromSemantics: true,
+              child: Text(
+                quote,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: wide
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.bodyLarge,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
