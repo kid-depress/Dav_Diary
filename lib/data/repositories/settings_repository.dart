@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-
 import 'package:diary/data/credential_store.dart';
 import 'package:diary/data/database/app_database.dart';
 import 'package:diary/data/models/webdav_config.dart';
@@ -52,19 +51,22 @@ class SettingsRepository {
     await prefs.setString(_keyThemeMode, mode.name);
   }
 
-  Future<Color> loadThemeSeedColor() async {
-    const fallback = Color(0xFF7A8DA1);
+  Future<Color?> loadThemeSeedColor() async {
     final prefs = await _prefs;
     final value = prefs.getInt(_keyThemeSeedColor);
     if (value == null) {
-      return fallback;
+      return null;
     }
     return Color(value);
   }
 
-  Future<void> saveThemeSeedColor(Color color) async {
+  Future<void> saveThemeSeedColor(Color? color) async {
     final prefs = await _prefs;
-    await prefs.setInt(_keyThemeSeedColor, color.toARGB32());
+    if (color == null) {
+      await prefs.remove(_keyThemeSeedColor);
+    } else {
+      await prefs.setInt(_keyThemeSeedColor, color.toARGB32());
+    }
   }
 
   Future<Locale> loadLocale() async {
@@ -150,17 +152,11 @@ class SettingsRepository {
   Future<String> loadHomeLayoutMode() async {
     final prefs = await _prefs;
     final value = (prefs.getString(_keyHomeLayoutMode) ?? '').trim();
-    if (value == 'grid' || value == 'masonry') {
-      return value;
-    }
-    if (value == 'timeline') {
-      return 'masonry';
-    }
-    return 'grid';
+    return value == 'list' ? 'list' : 'grid';
   }
 
   Future<void> saveHomeLayoutMode(String mode) async {
-    final normalized = mode == 'masonry' ? 'masonry' : 'grid';
+    final normalized = mode == 'list' ? 'list' : 'grid';
     final prefs = await _prefs;
     await prefs.setString(_keyHomeLayoutMode, normalized);
   }

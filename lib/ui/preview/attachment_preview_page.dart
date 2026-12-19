@@ -154,7 +154,13 @@ class _AttachmentPreviewPageState extends State<AttachmentPreviewPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.scrim,
       appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        titleTextStyle: Theme.of(
+          context,
+        ).textTheme.titleMedium!.copyWith(color: Colors.white),
         title: Text(tr(context, zh: '附件预览', en: 'Attachment Preview')),
         actions: [
           IconButton(
@@ -172,18 +178,11 @@ class _AttachmentPreviewPageState extends State<AttachmentPreviewPage> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              child: Container(
-                width: double.infinity,
-                height: double.infinity,
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: _buildBody(),
-              ),
-            ),
+        child: Theme(
+          data: ThemeData.dark(useMaterial3: true),
+          child: DefaultTextStyle(
+            style: const TextStyle(color: Colors.white),
+            child: Center(child: _buildBody()),
           ),
         ),
       ),

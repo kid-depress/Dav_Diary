@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:diary/app/i18n.dart';
 import 'package:diary/data/models/diary_entry.dart';
 import 'package:diary/services/storage_service.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:signature/signature.dart';
 
@@ -34,8 +36,10 @@ class _DoodlePageState extends State<DoodlePage> {
   }
 
   void _updateController() {
+    final points = [..._controller.points];
     _controller.dispose();
     _controller = SignatureController(
+      points: points,
       penColor: _penColor,
       penStrokeWidth: _strokeWidth,
       exportBackgroundColor: Colors.white,
@@ -49,9 +53,11 @@ class _DoodlePageState extends State<DoodlePage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请先绘制内容')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(context, zh: '请先绘制内容', en: 'Draw something first')),
+        ),
+      );
       return;
     }
     final saved = await const StorageService().saveDoodleAttachment(
@@ -74,87 +80,102 @@ class _DoodlePageState extends State<DoodlePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('手绘涂鸦'),
-        actions: [TextButton(onPressed: _save, child: const Text('保存'))],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Signature(
-                  controller: _controller,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-            ),
+        title: Text(tr(context, zh: '涂鸦', en: 'Doodle')),
+        actions: [
+          FilledButton(
+            onPressed: _save,
+            child: Text(tr(context, zh: '保存', en: 'Save')),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        ],
+      ),
+      body: SafeArea(
+        child: ContentWidth(
+          width: 960,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    const Text('粗细'),
-                    Expanded(
-                      child: Slider(
-                        min: 1,
-                        max: 12,
-                        value: _strokeWidth,
-                        onChanged: (value) {
-                          setState(() => _strokeWidth = value);
-                          _updateController();
-                        },
-                      ),
+                Expanded(
+                  child: Card(
+                    color: Colors.white,
+                    child: Signature(
+                      controller: _controller,
+                      backgroundColor: Colors.white,
                     ),
-                  ],
+                  ),
                 ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final color in [
-                      Colors.teal,
-                      Colors.deepOrange,
-                      Colors.blue,
-                      Colors.purple,
-                      Colors.black,
-                    ])
-                      GestureDetector(
-                        onTap: () {
-                          _penColor = color;
-                          _updateController();
-                        },
-                        child: CircleAvatar(
-                          radius: 14,
-                          backgroundColor: color,
-                          child: _penColor == color
-                              ? const Icon(
-                                  Icons.check,
-                                  size: 16,
-                                  color: Colors.white,
-                                )
-                              : null,
-                        ),
-                      ),
-                    TextButton.icon(
-                      onPressed: () => _controller.clear(),
-                      icon: const Icon(Icons.clear),
-                      label: const Text('清空'),
+                const SizedBox(height: 12),
+                GlassPanel(
+                  radius: 28,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                  ],
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.gesture_rounded),
+                            Expanded(
+                              child: Slider(
+                                min: 1,
+                                max: 12,
+                                value: _strokeWidth,
+                                onChanged: (value) {
+                                  _strokeWidth = value;
+                                  _updateController();
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: tr(context, zh: '清空', en: 'Clear'),
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _controller.clear(),
+                            ),
+                          ],
+                        ),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final color in [
+                                Colors.teal,
+                                Colors.deepOrange,
+                                Colors.blue,
+                                Colors.purple,
+                                Colors.black,
+                              ])
+                                IconButton(
+                                  isSelected: _penColor == color,
+                                  icon: CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor: color,
+                                    child: _penColor == color
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 18,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                  onPressed: () {
+                                    _penColor = color;
+                                    _updateController();
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

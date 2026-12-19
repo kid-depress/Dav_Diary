@@ -20,7 +20,9 @@ Future<T?> showMotionDialog<T>({
     barrierLabel:
         barrierLabel ??
         MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor ?? Colors.black54,
+    barrierColor:
+        barrierColor ??
+        Theme.of(context).colorScheme.scrim.withValues(alpha: .38),
     transitionDuration: MotionSpec.popupDuration,
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       final child = Builder(builder: builder);
@@ -59,7 +61,10 @@ Future<T?> showMotionDialog<T>({
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+          scale: Tween<double>(
+            begin: 0.92,
+            end: 1.0,
+          ).animate(animation.drive(CurveTween(curve: MotionSpec.spring))),
           child: child,
         ),
       );

@@ -33,11 +33,12 @@ class DiaryAppState extends ChangeNotifier {
   bool _syncing = false;
   Timer? _autoSyncTimer;
   ThemeMode _themeMode = ThemeMode.system;
-  Color _themeSeedColor = const Color(0xFF7A8DA1);
+  Color? _themeSeedColor;
   Locale _locale = const Locale('zh', 'CN');
   DateTime? _lastSyncAt;
   WebDavConfig _webDavConfig = const WebDavConfig();
   List<DiaryEntry> _entries = const [];
+  Set<DateTime>? _markedDays;
   String _homeLayoutMode = 'grid';
   bool _dailyQuoteEnabled = true;
   String _dailyQuoteText = '';
@@ -46,7 +47,7 @@ class DiaryAppState extends ChangeNotifier {
   bool get loading => _loading;
   bool get syncing => _syncing;
   ThemeMode get themeMode => _themeMode;
-  Color get themeSeedColor => _themeSeedColor;
+  Color? get themeSeedColor => _themeSeedColor;
   Locale get locale => _locale;
   DateTime? get lastSyncAt => _lastSyncAt;
   WebDavConfig get webDavConfig => _webDavConfig;
@@ -80,6 +81,7 @@ class DiaryAppState extends ChangeNotifier {
 
   Future<void> refreshEntries() async {
     _entries = await _diaryRepository.listActive();
+    _markedDays = null;
     notifyListeners();
   }
 
@@ -91,17 +93,9 @@ class DiaryAppState extends ChangeNotifier {
     }).toList();
   }
 
-  Set<DateTime> get markedDays {
-    return _entries
-        .map(
-          (entry) => DateTime(
-            entry.eventAt.year,
-            entry.eventAt.month,
-            entry.eventAt.day,
-          ),
-        )
-        .toSet();
-  }
+  Set<DateTime> get markedDays => _markedDays ??= Set.unmodifiable(
+    _entries.map((entry) => DateUtils.dateOnly(entry.eventAt)),
+  );
 
   Future<void> saveEntry(DiaryEntry entry) async {
     await _diaryRepository.upsert(entry);
@@ -154,8 +148,8 @@ class DiaryAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setThemeSeedColor(Color color) async {
-    if (_themeSeedColor.toARGB32() == color.toARGB32()) {
+  Future<void> setThemeSeedColor(Color? color) async {
+    if (_themeSeedColor == color) {
       return;
     }
     _themeSeedColor = color;
@@ -170,7 +164,7 @@ class DiaryAppState extends ChangeNotifier {
   }
 
   Future<void> setHomeLayoutMode(String mode) async {
-    final normalized = mode == 'masonry' ? 'masonry' : 'grid';
+    final normalized = mode == 'list' ? 'list' : 'grid';
     if (_homeLayoutMode == normalized) {
       return;
     }

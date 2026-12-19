@@ -35,23 +35,21 @@ class _PressableScaleState extends State<PressableScale> {
     // Honour the system "remove animations" setting: skip the scale transform
     // entirely (it's spatial motion) but keep the tap target fully functional.
     if (MotionSpec.reduceMotion(context)) {
-      return GestureDetector(
+      return Listener(
         behavior: HitTestBehavior.translucent,
         child: widget.child,
       );
     }
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.translucent,
-      onTapDown: (_) => _setPressed(true),
-      onTapUp: (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
       child: AnimatedScale(
         scale: _pressed ? widget.pressedScale : 1,
         // Press-down is snappy; release decelerates for a tactile rebound.
-        duration: _pressed ? MotionSpec.short2 : MotionSpec.short4,
-        curve: _pressed
-            ? MotionSpec.standardAccelerate
-            : MotionSpec.emphasizedDecelerate,
+        duration: _pressed ? MotionSpec.short2 : MotionSpec.medium4,
+        curve: _pressed ? MotionSpec.standardAccelerate : MotionSpec.spring,
         child: widget.child,
       ),
     );

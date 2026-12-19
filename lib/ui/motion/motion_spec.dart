@@ -34,6 +34,8 @@ class MotionSpec {
   static const Curve standardDecelerate = Easing.standardDecelerate;
   static const Curve standardAccelerate = Easing.standardAccelerate;
 
+  static const Curve spring = Cubic(.22, 1.32, .36, 1);
+
   // ---- Duration tokens (M3) ----
   static const Duration short2 = Duration(milliseconds: 100);
   static const Duration short3 = Duration(milliseconds: 150);

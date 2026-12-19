@@ -1,0 +1,14 @@
+{
+  "lists": [
+    {
+      "id": "default",
+      "name": "Changes",
+      "comment": ""
+    }
+  ],
+  "active": "default",
+  "files": {
+    "windows/flutter/generated_plugin_registrant.cc": "default",
+    "windows/flutter/generated_plugins.cmake": "default"
+  }
+}

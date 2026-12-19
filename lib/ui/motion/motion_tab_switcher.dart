@@ -86,7 +86,10 @@ class _MotionTabSwitcherState extends State<MotionTabSwitcher>
                 child: ExcludeFocus(
                   excluding: i != _visibleIndex,
                   child: _visited.contains(i)
-                      ? RepaintBoundary(child: widget.children[i])
+                      ? HeroMode(
+                          enabled: i == _visibleIndex,
+                          child: RepaintBoundary(child: widget.children[i]),
+                        )
                       : const SizedBox.expand(),
                 ),
               ),

@@ -8,10 +8,10 @@ import 'package:diary/services/storage_service.dart';
 import 'package:diary/services/sync_service.dart';
 import 'package:diary/ui/home/home_shell.dart';
 import 'package:diary/ui/motion/motion_route.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class DiaryAppBootstrap extends StatefulWidget {
@@ -50,33 +50,38 @@ class _DiaryAppBootstrapState extends State<DiaryAppBootstrap> {
       builder: (context, snapshot) {
         return ChangeNotifierProvider<DiaryAppState>.value(
           value: _appState,
-          child: Consumer<DiaryAppState>(
-            builder: (context, appState, _) {
-              return MaterialApp(
-                onGenerateTitle: (context) =>
-                    tr(context, zh: '日记', en: 'Diary'),
-                debugShowCheckedModeBanner: false,
-                locale: appState.locale,
-                supportedLocales: const [
-                  Locale('zh', 'CN'),
-                  Locale('en', 'US'),
-                ],
-                themeMode: appState.themeMode,
-                theme: _buildTheme(
-                  brightness: Brightness.light,
-                  seedColor: appState.themeSeedColor,
+          child: Selector<DiaryAppState, (Locale, ThemeMode, Color?)>(
+            selector: (_, state) =>
+                (state.locale, state.themeMode, state.themeSeedColor),
+            builder: (context, appearance, _) {
+              final (locale, themeMode, seed) = appearance;
+              return DynamicColorBuilder(
+                builder: (light, dark) => MaterialApp(
+                  onGenerateTitle: (context) =>
+                      tr(context, zh: '日记', en: 'Diary'),
+                  debugShowCheckedModeBanner: false,
+                  locale: locale,
+                  supportedLocales: const [
+                    Locale('zh', 'CN'),
+                    Locale('en', 'US'),
+                  ],
+                  themeMode: themeMode,
+                  theme: diaryTheme(
+                    brightness: Brightness.light,
+                    seedColor: seed ?? light?.primary ?? diarySeed,
+                  ),
+                  darkTheme: diaryTheme(
+                    brightness: Brightness.dark,
+                    seedColor: seed ?? light?.primary ?? diarySeed,
+                  ),
+                  localizationsDelegates: const [
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    FlutterQuillLocalizations.delegate,
+                  ],
+                  home: const HomeShell(),
                 ),
-                darkTheme: _buildTheme(
-                  brightness: Brightness.dark,
-                  seedColor: appState.themeSeedColor,
-                ),
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  FlutterQuillLocalizations.delegate,
-                ],
-                home: const HomeShell(),
               );
             },
           ),
@@ -84,201 +89,174 @@ class _DiaryAppBootstrapState extends State<DiaryAppBootstrap> {
       },
     );
   }
+}
 
-  ThemeData _buildTheme({
-    required Brightness brightness,
-    required Color seedColor,
-  }) {
-    Color blend(Color from, Color to, double t) => Color.lerp(from, to, t)!;
+const diarySeed = Color(0xFF32786D);
 
-    final baseScheme = ColorScheme.fromSeed(
-      seedColor: seedColor,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-    );
-    final isLight = brightness == Brightness.light;
-    final scheme = baseScheme.copyWith(
-      primary: blend(
-        baseScheme.primary,
-        baseScheme.primaryContainer,
-        isLight ? 0.16 : 0.24,
+ThemeData diaryTheme({
+  required Brightness brightness,
+  Color seedColor = diarySeed,
+}) {
+  final dark = brightness == Brightness.dark;
+  final base = ColorScheme.fromSeed(
+    seedColor: seedColor,
+    brightness: brightness,
+  );
+  Color wash(Color color, double amount) =>
+      Color.lerp(color, base.primary, amount)!;
+  final paper = dark ? wash(const Color(0xFF1D2024), .045) : Colors.white;
+  final scheme = base.copyWith(
+    primaryContainer: Color.lerp(paper, base.primary, dark ? .25 : .18),
+    onPrimaryContainer: base.onSurface,
+    surface: wash(
+      dark ? const Color(0xFF101215) : const Color(0xFFFAFBFC),
+      dark ? .028 : .042,
+    ),
+    surfaceContainerLowest: paper,
+    surfaceContainerLow: wash(paper, dark ? .07 : .055),
+    surfaceContainer: wash(paper, dark ? .105 : .085),
+    surfaceContainerHigh: wash(paper, dark ? .14 : .11),
+    surfaceContainerHighest: wash(paper, dark ? .19 : .15),
+  );
+  final theme = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamilyFallback: const [
+      'Microsoft YaHei UI',
+      'PingFang SC',
+      'Noto Sans CJK SC',
+    ],
+  );
+  final text = theme.textTheme;
+  RoundedSuperellipseBorder shape(double radius) =>
+      RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius));
+  final field = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(17),
+    borderSide: BorderSide.none,
+  );
+  return theme.copyWith(
+    scaffoldBackgroundColor: scheme.surface,
+    textTheme: text.copyWith(
+      headlineLarge: text.headlineLarge!.copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1,
       ),
-      secondary: blend(
-        baseScheme.secondary,
-        baseScheme.secondaryContainer,
-        isLight ? 0.12 : 0.2,
-      ),
-      onSurface: blend(
-        baseScheme.onSurface,
-        isLight ? Colors.black : Colors.white,
-        isLight ? 0.04 : 0.06,
-      ),
-      onSurfaceVariant: blend(
-        baseScheme.onSurfaceVariant,
-        baseScheme.onSurface,
-        0.08,
-      ),
-      surface: blend(
-        baseScheme.surface,
-        baseScheme.primary,
-        isLight ? 0.03 : 0.07,
-      ),
-      surfaceContainerLowest: blend(
-        baseScheme.surfaceContainerLowest,
-        baseScheme.primary,
-        isLight ? 0.015 : 0.06,
-      ),
-      surfaceContainerLow: blend(
-        baseScheme.surfaceContainerLow,
-        baseScheme.primary,
-        isLight ? 0.025 : 0.08,
-      ),
-      surfaceContainerHighest: blend(
-        baseScheme.surfaceContainerHighest,
-        baseScheme.primary,
-        isLight ? 0.045 : 0.11,
-      ),
-      tertiary: blend(
-        baseScheme.tertiary,
-        baseScheme.tertiaryContainer,
-        isLight ? 0.1 : 0.16,
-      ),
-    );
-    final textBase = ThemeData(brightness: brightness).textTheme;
-    final bodyText = GoogleFonts.manropeTextTheme(
-      textBase,
-    ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-    final textTheme = bodyText.copyWith(
-      headlineLarge: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.headlineLarge,
+      headlineMedium: text.headlineMedium!.copyWith(
         fontWeight: FontWeight.w700,
+        letterSpacing: -.7,
       ),
-      headlineMedium: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.headlineMedium,
+      headlineSmall: text.headlineSmall!.copyWith(
         fontWeight: FontWeight.w700,
+        letterSpacing: -.5,
       ),
-      headlineSmall: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.headlineSmall,
+      titleLarge: text.titleLarge!.copyWith(
+        fontSize: 20,
         fontWeight: FontWeight.w700,
+        letterSpacing: -.3,
       ),
-      titleLarge: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.titleLarge,
-        fontWeight: FontWeight.w700,
-      ),
-      titleMedium: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.titleMedium,
-        fontWeight: FontWeight.w600,
-      ),
-      titleSmall: GoogleFonts.plusJakartaSans(
-        textStyle: bodyText.titleSmall,
-        fontWeight: FontWeight.w600,
-      ),
-      labelLarge: GoogleFonts.manrope(
-        textStyle: bodyText.labelLarge,
-        fontWeight: FontWeight.w600,
-      ),
-      labelMedium: GoogleFonts.manrope(
-        textStyle: bodyText.labelMedium,
-        fontWeight: FontWeight.w600,
-      ),
-      labelSmall: GoogleFonts.manrope(
-        textStyle: bodyText.labelSmall,
-        fontWeight: FontWeight.w600,
-      ),
-    );
-    final radius = BorderRadius.circular(28);
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
-      dividerColor: Colors.transparent,
-      textTheme: textTheme,
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: MotionPageTransitionsBuilder(),
-          TargetPlatform.iOS: MotionPageTransitionsBuilder(),
-          TargetPlatform.fuchsia: MotionPageTransitionsBuilder(),
-        },
-      ),
-      cardTheme: CardThemeData(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: scheme.surfaceContainerLowest,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-      ),
-      appBarTheme: AppBarTheme(
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        backgroundColor: scheme.surface.withValues(alpha: isLight ? 0.84 : 0.7),
-        foregroundColor: scheme.onSurface,
-        surfaceTintColor: Colors.transparent,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        indicatorColor: scheme.secondaryContainer.withValues(alpha: 0.9),
-        surfaceTintColor: Colors.transparent,
-        labelTextStyle: WidgetStatePropertyAll(
-          textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 0.2,
-          ),
+      titleMedium: text.titleMedium!.copyWith(fontWeight: FontWeight.w600),
+      bodyMedium: text.bodyMedium!.copyWith(height: 1.55, letterSpacing: 0),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: MotionPageTransitionsBuilder(),
+        TargetPlatform.windows: MotionPageTransitionsBuilder(),
+      },
+    ),
+    cardTheme: CardThemeData(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: paper,
+      surfaceTintColor: Colors.transparent,
+      shape: shape(28).copyWith(
+        side: BorderSide(
+          color: scheme.outline.withValues(alpha: dark ? .22 : .13),
+          width: .7,
         ),
-        height: 58,
       ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        elevation: 0,
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+    ),
+    appBarTheme: AppBarThemeData(
+      centerTitle: true,
+      toolbarHeight: 64,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: text.titleMedium!.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
       ),
-      listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        tileColor: scheme.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: scheme.surface,
+      actionsPadding: const EdgeInsets.only(right: 12),
+    ),
+    dividerTheme: DividerThemeData(
+      thickness: .7,
+      space: 1,
+      color: scheme.outlineVariant.withValues(alpha: .52),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: shape(18),
+      iconColor: scheme.primary,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: paper,
+      shape: shape(32),
+      elevation: 4,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: paper,
+      shape: shape(20),
+      elevation: 4,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: paper,
+      surfaceTintColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: 600),
+      shape: const RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        backgroundColor: scheme.surfaceContainerLow,
-        selectedColor: scheme.secondaryContainer,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 19),
+        textStyle: text.labelLarge!.copyWith(fontWeight: FontWeight.w600),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
         side: BorderSide.none,
-        labelStyle: TextStyle(color: scheme.onSurface),
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedBackgroundColor: scheme.primaryContainer,
+        selectedForegroundColor: scheme.onPrimaryContainer,
       ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surfaceContainerLowest,
-        surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      side: BorderSide.none,
+      backgroundColor: scheme.surfaceContainerLow,
+      selectedColor: scheme.secondaryContainer,
+      iconTheme: IconThemeData(color: scheme.primary, size: 17),
+      labelStyle: text.labelLarge!.copyWith(color: scheme.onSurface),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: scheme.surfaceContainerLow,
+      border: field,
+      enabledBorder: field,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      focusedBorder: field.copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surfaceContainerHigh,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: scheme.primary.withValues(alpha: 0.72),
-            width: 1.8,
-          ),
-        ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: shape(18),
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: text.bodyMedium!.copyWith(
+        color: scheme.onInverseSurface,
       ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: scheme.inverseSurface,
-        contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onInverseSurface,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-    );
-  }
+    ),
+  );
 }

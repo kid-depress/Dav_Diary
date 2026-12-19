@@ -1,18 +1,14 @@
-import 'dart:io';
-
 import 'package:diary/app/app_state.dart';
 import 'package:diary/app/i18n.dart';
 import 'package:diary/data/models/diary_entry.dart';
+import 'package:diary/ui/home/day_banner.dart';
 import 'package:diary/ui/motion/motion_spec.dart';
-import 'package:diary/ui/motion/pressable_scale.dart';
-import 'package:diary/ui/widgets/entry_meta_icons.dart';
+import 'package:diary/ui/widgets/entry_card.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-
-enum HomeViewMode { grid }
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -35,11 +31,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const _minGridCardWidth = 144.0;
-  static const _maxGridColumns = 5;
-  static const _gridSpacing = 8.0;
   final ScrollController _scrollController = ScrollController();
-  late int _handledScrollToTopSignal;
+
   List<DiaryEntry>? _lastEntries;
   String? _lastQuery;
   List<DiaryEntry> _filteredEntries = const [];
@@ -50,61 +43,38 @@ class _HomePageState extends State<HomePage> {
     }
     _lastEntries = entries;
     _lastQuery = query;
-    _filteredEntries =
-        entries
-            .where(
-              (entry) =>
-                  query.isEmpty ||
-                  entry.title.toLowerCase().contains(query) ||
-                  entry.plainText.toLowerCase().contains(query),
-            )
-            .toList()
-          ..sort((a, b) => b.eventAt.compareTo(a.eventAt));
+    // listActive already orders by event time, then by last edit.
+    _filteredEntries = query.isEmpty
+        ? entries
+        : entries
+              .where(
+                (entry) =>
+                    entry.title.toLowerCase().contains(query) ||
+                    entry.plainText.toLowerCase().contains(query),
+              )
+              .toList();
     return _filteredEntries;
-  }
-
-  int _dynamicColumnCount(double width) {
-    if (width < 700) {
-      return 2;
-    }
-    final rawCount =
-        ((width + _gridSpacing) / (_minGridCardWidth + _gridSpacing)).floor();
-    return rawCount.clamp(1, _maxGridColumns);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _handledScrollToTopSignal = widget.scrollToTopSignal;
   }
 
   @override
   void didUpdateWidget(covariant HomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.scrollToTopSignal != _handledScrollToTopSignal) {
-      _handledScrollToTopSignal = widget.scrollToTopSignal;
-      _scrollToTop();
-    }
-  }
-
-  Future<void> _scrollToTop() async {
-    if (!_scrollController.hasClients) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            0,
-            duration: MotionSpec.pageTransitionDuration,
-            curve: MotionSpec.pageTransitionCurve,
-          );
-        }
-      });
+    if (widget.query == oldWidget.query &&
+        widget.scrollToTopSignal == oldWidget.scrollToTopSignal) {
       return;
     }
-    await _scrollController.animateTo(
-      0,
-      duration: MotionSpec.pageTransitionDuration,
-      curve: MotionSpec.pageTransitionCurve,
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (MotionSpec.reduceMotion(context) || widget.query != oldWidget.query) {
+        _scrollController.jumpTo(0);
+      } else {
+        _scrollController.animateTo(
+          0,
+          duration: MotionSpec.medium4,
+          curve: MotionSpec.emphasizedDecelerate,
+        );
+      }
+    });
   }
 
   @override
@@ -115,323 +85,208 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<DiaryAppState>(
-      builder: (context, appState, _) {
-        final query = widget.query.trim().toLowerCase();
-        final filtered = _filterEntries(appState.entries, query);
-
-        if (filtered.isEmpty) {
-          return _EmptyState(onCreate: widget.onCreate);
-        }
-        return NotificationListener<UserScrollNotification>(
-          onNotification: (notification) {
-            if (notification.direction == ScrollDirection.reverse) {
-              widget.onScrollStateChanged(false);
-            } else if (notification.direction == ScrollDirection.forward) {
-              widget.onScrollStateChanged(true);
+    final (allEntries, layout, quote) = context.select(
+      (DiaryAppState state) => (
+        state.entries,
+        state.homeLayoutMode,
+        state.dailyQuoteEnabled ? state.dailyQuoteText : '',
+      ),
+    );
+    final query = widget.query.trim().toLowerCase();
+    final entries = _filterEntries(allEntries, query);
+    final list = layout == 'list';
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final label = query.isEmpty
+        ? tr(context, zh: '全部日记', en: 'All entries')
+        : tr(context, zh: '搜索结果', en: 'Results');
+    return LayoutBuilder(
+      builder: (context, box) {
+        final padding = wide ? 32.0 : 18.0;
+        final gap = wide ? 18.0 : 12.0;
+        final width = box.maxWidth - 2 * padding;
+        final columns = width < 300 || list
+            ? 1
+            : (width / 238).floor().clamp(2, 4);
+        return NotificationListener<ScrollUpdateNotification>(
+          onNotification: (event) {
+            if (event.depth == 0) {
+              widget.onScrollStateChanged(event.metrics.pixels > 360);
             }
             return false;
           },
           child: RefreshIndicator(
-            onRefresh: appState.refreshEntries,
-            child: _buildContent(filtered),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildContent(List<DiaryEntry> entries) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = _dynamicColumnCount(constraints.maxWidth);
-        return CustomScrollView(
-          controller: _scrollController,
-          cacheExtent: 800,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                _gridSpacing,
-                12,
-                _gridSpacing,
-                120,
-              ),
-              sliver: SliverMasonryGrid.count(
-                crossAxisCount: columns,
-                mainAxisSpacing: _gridSpacing,
-                crossAxisSpacing: _gridSpacing,
-                childCount: entries.length,
-                itemBuilder: (context, index) {
-                  final entry = entries[index];
-                  return RepaintBoundary(
-                    key: ValueKey('stagger_${entry.id}'),
-                    child: _GridEntryCard(
-                      entry: entry,
-                      onTap: () => widget.onOpen(entry),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        colors.primaryContainer,
-                        colors.secondaryContainer,
-                      ],
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.menu_book_outlined,
-                    color: colors.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  tr(
-                    context,
-                    zh: '还没有日记，先写第一篇吧',
-                    en: 'No entries yet, write your first one',
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add),
-                  label: Text(tr(context, zh: '新建日记', en: 'New Entry')),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GridEntryCard extends StatelessWidget {
-  const _GridEntryCard({required this.entry, required this.onTap});
-
-  final DiaryEntry entry;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final imagePath = entry.firstImagePath;
-    final hasImage = imagePath != null && imagePath.isNotEmpty;
-    final hasLocation = entry.location.trim().isNotEmpty;
-    final plainText = entry.plainText.trim();
-    final summary = entry.summary.trim();
-    final previewText = summary.isNotEmpty ? summary : plainText;
-    final hasBodyText = plainText.isNotEmpty;
-    final hasMeta =
-        parseMoodMeta(entry.mood).hasValue ||
-        parseWeatherMeta(entry.weather).hasValue;
-
-    return PressableScale(
-      child: Card(
-        margin: EdgeInsets.zero,
-        color: colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasImage)
-                Hero(
-                  tag: 'entry_hero_${entry.id}',
-                  child: AspectRatio(
-                    aspectRatio: 1.0,
-                    child: Stack(
-                      fit: StackFit.expand,
+            onRefresh: context.read<DiaryAppState>().refreshEntries,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              controller: _scrollController,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: padding),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
                       children: [
-                        Image.file(
-                          File(imagePath),
-                          fit: BoxFit.cover,
-                          cacheWidth: 400,
-                          errorBuilder: (context, _, _) => Container(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            child: const Icon(Icons.broken_image_outlined),
-                          ),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.08),
+                        if (query.isEmpty)
+                          RepaintBoundary(child: DayBanner(quote: quote)),
+                        if (entries.isNotEmpty)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              2,
+                              query.isEmpty ? 20 : 0,
+                              0,
+                              14,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          label,
+                                          style: theme.textTheme.titleLarge,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        '${entries.length}',
+                                        style: theme.textTheme.titleMedium!
+                                            .copyWith(color: c.primary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Material(
+                                  shape: const StadiumBorder(),
+                                  color: c.surfaceContainerLowest,
+                                  child: Row(
+                                    children: [
+                                      for (final mode in ['grid', 'list'])
+                                        IconButton(
+                                          tooltip: mode == 'grid'
+                                              ? tr(
+                                                  context,
+                                                  zh: '网格视图',
+                                                  en: 'Grid view',
+                                                )
+                                              : tr(
+                                                  context,
+                                                  zh: '列表视图',
+                                                  en: 'List view',
+                                                ),
+                                          isSelected: layout == mode,
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: layout == mode
+                                                ? Color.lerp(
+                                                    c.surfaceContainerLowest,
+                                                    c.primary,
+                                                    .16,
+                                                  )
+                                                : Colors.transparent,
+                                            foregroundColor: layout == mode
+                                                ? c.primary
+                                                : c.onSurfaceVariant,
+                                          ),
+                                          icon: Icon(
+                                            mode == 'grid'
+                                                ? LucideIcons.layoutGrid
+                                                : LucideIcons.list,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => context
+                                              .read<DiaryAppState>()
+                                              .setHomeLayoutMode(mode),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasBodyText)
-                      Text(
-                        previewText,
-                        maxLines: hasImage ? 3 : 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          height: 1.34,
-                          fontWeight: FontWeight.w400,
-                          fontSize: 14,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                    if (hasLocation) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        entry.location.trim(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: colors.onSurfaceVariant.withValues(
-                                alpha: 0.86,
-                              ),
-                              fontWeight: FontWeight.w400,
-                              fontSize: 11,
-                            ),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            DateFormat(
-                              hasMeta ? 'yyyy/M/d' : 'yyyy/M/d HH:mm:ss',
-                            ).format(entry.eventAt),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(
-                                  letterSpacing: 0.05,
-                                  color: colors.onSurfaceVariant.withValues(
-                                    alpha: 0.86,
-                                  ),
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: 12,
+                if (entries.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: wide ? 24 : 92),
+                      child: Center(
+                        child: query.isNotEmpty
+                            ? EmptyMessage(
+                                icon: LucideIcons.searchX,
+                                title: tr(
+                                  context,
+                                  zh: '没有找到日记',
+                                  en: 'No matches',
                                 ),
-                          ),
-                        ),
-                        if (hasMeta) ...[
-                          const SizedBox(width: 8),
-                          _EntryMetaWrap(entry: entry),
-                        ],
-                      ],
+                                detail: tr(
+                                  context,
+                                  zh: '试试其他标题或正文关键词',
+                                  en: 'Try a different title or keyword.',
+                                ),
+                              )
+                            : EmptyMessage(
+                                icon: LucideIcons.notebookPen,
+                                title: tr(
+                                  context,
+                                  zh: '写下第一篇日记',
+                                  en: 'Your first entry',
+                                ),
+                                detail: tr(
+                                  context,
+                                  zh: '今天，有什么想记住的？',
+                                  en: 'What would you like to remember today?',
+                                ),
+                                action: FilledButton.icon(
+                                  onPressed: widget.onCreate,
+                                  icon: const Icon(LucideIcons.plus, size: 18),
+                                  label: Text(
+                                    tr(
+                                      context,
+                                      zh: '开始记录',
+                                      en: 'Start writing',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      padding,
+                      0,
+                      padding,
+                      wide ? 34 : 112,
+                    ),
+                    sliver: SliverMasonryGrid.count(
+                      key: ValueKey(columns),
+                      crossAxisCount: columns,
+                      crossAxisSpacing: gap,
+                      mainAxisSpacing: gap,
+                      childCount: entries.length,
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        return EntryCard(
+                          key: ValueKey(entry.id),
+                          entry: entry,
+                          compact: columns == 1,
+                          onTap: () => widget.onOpen(entry),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EntryMetaWrap extends StatelessWidget {
-  const _EntryMetaWrap({required this.entry});
-
-  final DiaryEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final mood = parseMoodMeta(entry.mood);
-    final weather = parseWeatherMeta(entry.weather);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (mood.hasValue)
-          _EntryMetaTag(
-            icon: mood.icon,
-            tooltip: mood.notes.isEmpty
-                ? tr(context, zh: '心情', en: 'Mood')
-                : mood.notes,
-          ),
-        if (mood.hasValue && weather.hasValue) const SizedBox(width: 6),
-        if (weather.hasValue)
-          _EntryMetaTag(
-            icon: weather.icon,
-            tooltip: weather.notes.isEmpty
-                ? tr(context, zh: '天气', en: 'Weather')
-                : weather.notes,
-          ),
-      ],
-    );
-  }
-}
-
-class _EntryMetaTag extends StatelessWidget {
-  const _EntryMetaTag({required this.icon, required this.tooltip});
-
-  final IconData icon;
-  final String tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          color: colors.secondaryContainer.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: 14, color: colors.onSecondaryContainer),
-      ),
+        );
+      },
     );
   }
 }

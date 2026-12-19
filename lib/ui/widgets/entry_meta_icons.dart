@@ -15,10 +15,13 @@ class EntryMetaVisual {
 
 const _moodIconMap = <String, IconData>{
   '🙂': LucideIcons.smile,
+  '😀': LucideIcons.laugh,
   '😄': LucideIcons.laugh,
   '🥰': LucideIcons.heart,
+  '🤩': LucideIcons.sparkles,
   '😌': LucideIcons.sparkles,
   '😐': LucideIcons.meh,
+  '☹️': LucideIcons.frown,
   '😞': LucideIcons.frown,
 };
 
@@ -27,6 +30,7 @@ const _weatherIconMap = <String, IconData>{
   '☀': LucideIcons.sun,
   '🌤️': LucideIcons.cloudSun,
   '🌤': LucideIcons.cloudSun,
+  '☁️': LucideIcons.cloudy,
   '⛅': LucideIcons.cloudy,
   '🌧️': LucideIcons.cloudRain,
   '🌧': LucideIcons.cloudRain,

@@ -1,15 +1,17 @@
 import 'package:diary/app/app_state.dart';
 import 'package:diary/app/i18n.dart';
-import 'package:diary/data/models/webdav_config.dart';
 import 'package:diary/data/models/s3_config.dart';
+import 'package:diary/data/models/webdav_config.dart';
 import 'package:diary/ui/motion/motion_dialog.dart';
 import 'package:diary/ui/motion/motion_route.dart';
 import 'package:diary/ui/motion/motion_spec.dart';
 import 'package:diary/ui/motion/pressable_scale.dart';
 import 'package:diary/ui/motion/staggered_entrance.dart';
 import 'package:diary/ui/settings/trash_page.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -31,95 +33,74 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 118),
-      children: [
-        Text(
-          tr(context, zh: '配置', en: 'Configuration'),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: colors.tertiary,
-            letterSpacing: 1.1,
-            fontWeight: FontWeight.w700,
-          ),
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    return ContentWidth(
+      width: 840,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          wide ? 32 : 18,
+          0,
+          wide ? 32 : 18,
+          wide ? 36 : 112,
         ),
-        const SizedBox(height: 4),
-        Text(
-          tr(context, zh: '设置', en: 'Settings'),
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            height: 1.15,
+        children: [
+          const StaggeredEntrance(
+            index: 0,
+            child: _SettingsGroup(
+              titleZh: '数据',
+              titleEn: 'Data',
+              children: [_WebDavTile(), _ClearCacheTile(), _TrashTile()],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          tr(
-            context,
-            zh: '自定义外观、同步和隐私偏好。',
-            en: 'Personalize appearance, sync and privacy preferences.',
+          const SizedBox(height: 16),
+          const StaggeredEntrance(
+            index: 1,
+            child: _SettingsGroup(
+              titleZh: '外观',
+              titleEn: 'Appearance',
+              children: [_AppearanceTile()],
+            ),
           ),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: colors.onSurfaceVariant,
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: 16),
-        const StaggeredEntrance(
-          index: 0,
-          child: _SettingsGroup(
-            titleZh: '数据',
-            titleEn: 'Data',
-            children: [_ClearCacheTile(), _TrashTile(), _WebDavTile()],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const StaggeredEntrance(
-          index: 1,
-          child: _SettingsGroup(
-            titleZh: '外观',
-            titleEn: 'Appearance',
-            children: [_AppearanceTile()],
-          ),
-        ),
-        const SizedBox(height: 16),
-        StaggeredEntrance(
-          index: 2,
-          child: _SettingsGroup(
-            titleZh: '关于',
-            titleEn: 'About',
-            children: [
-              _SettingsActionTile(
-                icon: Icons.info_outline,
-                title: tr(context, zh: '项目主页', en: 'Project Page'),
-                subtitle: tr(
-                  context,
-                  zh: '在 GitHub 上查看源代码',
-                  en: 'Open project repository on GitHub',
+          const SizedBox(height: 16),
+          StaggeredEntrance(
+            index: 2,
+            child: _SettingsGroup(
+              titleZh: '关于',
+              titleEn: 'About',
+              children: [
+                _SettingsActionTile(
+                  icon: LucideIcons.codeXml,
+                  title: tr(context, zh: '项目主页', en: 'Project Page'),
+                  subtitle: tr(
+                    context,
+                    zh: '在 GitHub 上查看源代码',
+                    en: 'Open project repository on GitHub',
+                  ),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _openLink(
+                    context,
+                    'https://github.com/kid-depress/Dav_Diary',
+                  ),
                 ),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _openLink(
-                  context,
-                  'https://github.com/kid-depress/Dav_Diary',
+                _SettingsActionTile(
+                  icon: LucideIcons.messagesSquare,
+                  title: tr(context, zh: '联系作者', en: 'Contact Author'),
+                  subtitle: tr(
+                    context,
+                    zh: '反馈建议与问题',
+                    en: 'Feedback and suggestions',
+                  ),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _openLink(
+                    context,
+                    'https://qun.qq.com/universal-share/share?ac=1&authKey=OwDtxNxyG47DX3WMUDnu91lAyFdkzIU613RHHxCVWrAs2iL15plLPUnpyj95SfjM&busi_data=eyJncm91cENvZGUiOiIxMDkxMTI1NDk1IiwidG9rZW4iOiJjMmM1d2FVMzNOd0NyaXVEeThGR2NjZFdNMVhZKzRpbzlhZ3krQS9lWWY2MzFnOUlGa1plRFErUHVwNW9NUUZ0IiwidWluIjoiMzQ2ODk0MzM2NyJ9&data=pg995AanOfOHor1w9a0u6DhsRI9j991Z3W8kmfoPzum9XTgpaJlgnyU8gCjJ2y-TP6KEkaKxRh1VkEECMt7Hug&svctype=4&tempid=h5_group_info',
+                  ),
                 ),
-              ),
-              _SettingsActionTile(
-                icon: Icons.support_agent_outlined,
-                title: tr(context, zh: '联系作者', en: 'Contact Author'),
-                subtitle: tr(
-                  context,
-                  zh: '反馈建议与问题',
-                  en: 'Feedback and suggestions',
-                ),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _openLink(
-                  context,
-                  'https://qun.qq.com/universal-share/share?ac=1&authKey=OwDtxNxyG47DX3WMUDnu91lAyFdkzIU613RHHxCVWrAs2iL15plLPUnpyj95SfjM&busi_data=eyJncm91cENvZGUiOiIxMDkxMTI1NDk1IiwidG9rZW4iOiJjMmM1d2FVMzNOd0NyaXVEeThGR2NjZFdNMVhZKzRpbzlhZ3krQS9lWWY2MzFnOUlGa1plRFErUHVwNW9NUUZ0IiwidWluIjoiMzQ2ODk0MzM2NyJ9&data=pg995AanOfOHor1w9a0u6DhsRI9j991Z3W8kmfoPzum9XTgpaJlgnyU8gCjJ2y-TP6KEkaKxRh1VkEECMt7Hug&svctype=4&tempid=h5_group_info',
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -142,19 +123,20 @@ class _SettingsGroup extends StatelessWidget {
       children: [
         Text(
           tr(context, zh: titleZh, en: titleEn),
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.labelLarge!.copyWith(
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
         const SizedBox(height: 10),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
             child: Column(
               children: [
                 for (var i = 0; i < children.length; i++) ...[
                   children[i],
-                  if (i != children.length - 1) const SizedBox(height: 6),
+                  if (i != children.length - 1)
+                    const Divider(indent: 68, endIndent: 14),
                 ],
               ],
             ),
@@ -185,7 +167,7 @@ class _SettingsActionTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return PressableScale(
       child: Material(
-        color: colors.surfaceContainerLow,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
@@ -198,11 +180,11 @@ class _SettingsActionTile extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(14),
+                    color: colors.surfaceContainer,
                   ),
                   alignment: Alignment.center,
-                  child: Icon(icon, size: 20, color: colors.onSurfaceVariant),
+                  child: Icon(icon, size: 20, color: colors.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -211,9 +193,8 @@ class _SettingsActionTile extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -247,7 +228,7 @@ class _ClearCacheTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SettingsActionTile(
-      icon: Icons.cleaning_services_outlined,
+      icon: LucideIcons.brush,
       title: tr(context, zh: '清理附件缓存', en: 'Clear Attachment Cache'),
       subtitle: tr(
         context,
@@ -309,7 +290,7 @@ class _TrashTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SettingsActionTile(
-      icon: Icons.delete_outline,
+      icon: LucideIcons.trash2,
       title: tr(context, zh: '回收站', en: 'Trash'),
       subtitle: tr(
         context,
@@ -329,7 +310,7 @@ class _WebDavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SettingsActionTile(
-      icon: Icons.cloud_outlined,
+      icon: LucideIcons.cloud,
       title: tr(context, zh: '云同步', en: 'Cloud Sync'),
       subtitle: tr(
         context,
@@ -351,12 +332,12 @@ class _AppearanceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SettingsActionTile(
-      icon: Icons.palette_outlined,
+      icon: LucideIcons.palette,
       title: tr(context, zh: '主题与语言', en: 'Theme & Language'),
       subtitle: tr(
         context,
-        zh: '主题模式、配色种子与语言',
-        en: 'Theme mode, seed color and language',
+        zh: '深浅模式、动态配色与语言',
+        en: 'Light and dark modes, colors and language',
       ),
       onTap: () {
         Navigator.of(
@@ -371,9 +352,12 @@ class AppearanceSettingsPage extends StatelessWidget {
   const AppearanceSettingsPage({super.key});
 
   static const _presetThemeSeedColors = [
+    Color(0xFF32786D),
     Color(0xFF34694A),
     Color(0xFF6B7A42),
     Color(0xFF586E8D),
+    Color(0xFF7A8DA1),
+    Color(0xFF7A63B6),
     Color(0xFF9A6A45),
     Color(0xFF8A5C74),
   ];
@@ -386,121 +370,147 @@ class AppearanceSettingsPage extends StatelessWidget {
       ),
       body: Consumer<DiaryAppState>(
         builder: (context, appState, _) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(context, zh: '主题模式', en: 'Theme Mode'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 10),
-                      SegmentedButton<ThemeMode>(
-                        segments: [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text(tr(context, zh: '跟随系统', en: 'System')),
+          return ContentWidth(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(context, zh: '主题模式', en: 'Theme Mode'),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                        SegmentedButton<ThemeMode>(
+                          showSelectedIcon: false,
+                          expandedInsets: EdgeInsets.zero,
+                          segments: [
+                            ButtonSegment(
+                              value: ThemeMode.system,
+                              label: Text(
+                                tr(context, zh: '跟随系统', en: 'System'),
+                              ),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.light,
+                              label: Text(tr(context, zh: '浅色', en: 'Light')),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.dark,
+                              label: Text(tr(context, zh: '深色', en: 'Dark')),
+                            ),
+                          ],
+                          selected: {appState.themeMode},
+                          onSelectionChanged: (selection) {
+                            appState.setThemeMode(selection.first);
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        const Divider(),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            tr(context, zh: '动态配色', en: 'Dynamic color'),
                           ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            label: Text(tr(context, zh: '浅色', en: 'Light')),
+                          subtitle: Text(
+                            tr(
+                              context,
+                              zh: '使用系统主题色，不可用时使用青绿。',
+                              en: 'Use the system accent, or teal when unavailable.',
+                            ),
                           ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            label: Text(tr(context, zh: '深色', en: 'Dark')),
-                          ),
-                        ],
-                        selected: {appState.themeMode},
-                        onSelectionChanged: (selection) {
-                          appState.setThemeMode(selection.first);
-                        },
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        tr(context, zh: '主题种子色', en: 'Theme Seed Color'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: _presetThemeSeedColors.map((color) {
-                          return _ThemeSeedColorOption(
-                            color: color,
-                            selected:
-                                appState.themeSeedColor.toARGB32() ==
-                                color.toARGB32(),
-                            onTap: () => appState.setThemeSeedColor(color),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '#${appState.themeSeedColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(context, zh: '语言', en: 'Language'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 10),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'zh_CN', label: Text('简体中文')),
-                          ButtonSegment(value: 'en_US', label: Text('English')),
-                        ],
-                        selected: {
-                          appState.locale.languageCode == 'en'
-                              ? 'en_US'
-                              : 'zh_CN',
-                        },
-                        onSelectionChanged: (selection) {
-                          final code = selection.first;
-                          appState.setLocale(
-                            code == 'en_US'
-                                ? const Locale('en', 'US')
-                                : const Locale('zh', 'CN'),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(tr(context, zh: '每日一句', en: 'Daily Quote')),
-                        subtitle: Text(
-                          tr(
-                            context,
-                            zh: '每天请求一次短句并显示在首页顶部。',
-                            en: 'Fetch one quote per day for the home header.',
+                          value: appState.themeSeedColor == null,
+                          onChanged: (on) => appState.setThemeSeedColor(
+                            on ? null : _presetThemeSeedColors.first,
                           ),
                         ),
-                        value: appState.dailyQuoteEnabled,
-                        onChanged: appState.setDailyQuoteEnabled,
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        LayoutBuilder(
+                          builder: (context, box) => Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: box.maxWidth >= 408
+                                ? 8
+                                : ((box.maxWidth - 176) / 3 - .1).clamp(0, 80),
+                            runSpacing: 8,
+                            children: [
+                              for (final color in _presetThemeSeedColors)
+                                _ThemeSeedColorOption(
+                                  color: color,
+                                  selected: appState.themeSeedColor == color,
+                                  onTap: () =>
+                                      appState.setThemeSeedColor(color),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(context, zh: '语言', en: 'Language'),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                        SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          expandedInsets: EdgeInsets.zero,
+                          segments: const [
+                            ButtonSegment(value: 'zh_CN', label: Text('简体中文')),
+                            ButtonSegment(
+                              value: 'en_US',
+                              label: Text('English'),
+                            ),
+                          ],
+                          selected: {
+                            appState.locale.languageCode == 'en'
+                                ? 'en_US'
+                                : 'zh_CN',
+                          },
+                          onSelectionChanged: (selection) {
+                            final code = selection.first;
+                            appState.setLocale(
+                              code == 'en_US'
+                                  ? const Locale('en', 'US')
+                                  : const Locale('zh', 'CN'),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            tr(context, zh: '每日一句', en: 'Daily Quote'),
+                          ),
+                          subtitle: Text(
+                            tr(
+                              context,
+                              zh: '每天请求一次短句并显示在首页顶部。',
+                              en: 'Fetch one quote per day for the home header.',
+                            ),
+                          ),
+                          value: appState.dailyQuoteEnabled,
+                          onChanged: appState.setDailyQuoteEnabled,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -524,30 +534,35 @@ class _ThemeSeedColorOption extends StatelessWidget {
     final borderColor = selected
         ? Theme.of(context).colorScheme.primary
         : Theme.of(context).colorScheme.outlineVariant;
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: MotionSpec.short4,
-        curve: MotionSpec.emphasizedDecelerate,
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: selected ? 2.4 : 1.2),
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: "#${color.toARGB32().toRadixString(16).substring(2)}",
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: MotionSpec.short4,
+          curve: MotionSpec.emphasizedDecelerate,
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: selected ? 2.4 : 1.2),
+          ),
+          child: selected
+              ? Icon(
+                  Icons.check,
+                  size: 18,
+                  color:
+                      ThemeData.estimateBrightnessForColor(color) ==
+                          Brightness.dark
+                      ? Colors.white
+                      : Colors.black87,
+                )
+              : null,
         ),
-        child: selected
-            ? Icon(
-                Icons.check,
-                size: 18,
-                color:
-                    ThemeData.estimateBrightnessForColor(color) ==
-                        Brightness.dark
-                    ? Colors.white
-                    : Colors.black87,
-              )
-            : null,
       ),
     );
   }
@@ -827,276 +842,284 @@ class _WebDavSettingsPageState extends State<WebDavSettingsPage> {
       body: Consumer<DiaryAppState>(
         builder: (context, appState, _) {
           final colors = Theme.of(context).colorScheme;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 146),
-            children: [
-              Align(
-                alignment: Alignment.center,
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    color: colors.primaryContainer,
+          return ContentWidth(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.only(
+                    bottom: 14,
+                    left: 6,
+                    right: 6,
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.cloud_done_outlined,
-                    color: colors.onPrimaryContainer,
-                    size: 34,
+                  leading: Icon(
+                    LucideIcons.cloud,
+                    size: 32,
+                    color: colors.primary,
+                  ),
+                  title: Text(
+                    tr(context, zh: '同步你的日记', en: 'Sync your diary'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  subtitle: Text(
+                    tr(
+                      context,
+                      zh: '通过 WebDAV 或 S3 备份并同步到其他设备。',
+                      en: 'Back up and sync across devices via WebDAV or S3.',
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tr(context, zh: '同步你的日记', en: 'Sync Your Diary'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                tr(
-                  context,
-                  zh: '选择 WebDAV 或 S3 对象存储，用于备份与多端同步。',
-                  en: 'Choose WebDAV or S3 object storage for backup and sync.',
-                ),
-                textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        DropdownButtonFormField<SyncBackend>(
-                          initialValue: _backend,
-                          decoration: InputDecoration(
-                            labelText: tr(
-                              context,
-                              zh: '同步方式',
-                              en: 'Storage provider',
-                            ),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: SyncBackend.webdav,
-                              child: Text('WebDAV'),
-                            ),
-                            DropdownMenuItem(
-                              value: SyncBackend.s3,
-                              child: Text('S3'),
-                            ),
-                          ],
-                          onChanged: appState.syncing || _busy
-                              ? null
-                              : (value) {
-                                  if (value != null) {
-                                    setState(() => _backend = value);
-                                  }
-                                },
-                        ),
-                        const SizedBox(height: 10),
-                        if (_backend == SyncBackend.s3)
-                          ..._buildS3Fields(context),
-                        if (_backend == SyncBackend.webdav) ...[
-                          TextFormField(
-                            controller: _urlController,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          DropdownButtonFormField<SyncBackend>(
+                            initialValue: _backend,
                             decoration: InputDecoration(
                               labelText: tr(
                                 context,
-                                zh: '服务器地址',
-                                en: 'Server URL',
-                              ),
-                              hintText: 'https://dav.example.com',
-                              prefixIcon: const Icon(Icons.dns_outlined),
-                            ),
-                            validator: (value) =>
-                                (value == null || value.trim().isEmpty)
-                                ? tr(context, zh: '必填项', en: 'Required')
-                                : null,
-                          ),
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _userController,
-                            decoration: InputDecoration(
-                              labelText: tr(context, zh: '用户名', en: 'Username'),
-                              prefixIcon: const Icon(Icons.person_outline),
-                            ),
-                            validator: (value) =>
-                                (value == null || value.trim().isEmpty)
-                                ? tr(context, zh: '必填项', en: 'Required')
-                                : null,
-                          ),
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _passwordController,
-                            obscureText: _obscurePassword,
-                            decoration: InputDecoration(
-                              labelText: tr(context, zh: '密码', en: 'Password'),
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: IconButton(
-                                onPressed: () {
-                                  setState(
-                                    () => _obscurePassword = !_obscurePassword,
-                                  );
-                                },
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                ),
+                                zh: '同步方式',
+                                en: 'Storage provider',
                               ),
                             ),
-                            validator: (value) =>
-                                (value == null || value.trim().isEmpty)
-                                ? tr(context, zh: '必填项', en: 'Required')
-                                : null,
-                          ),
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _remoteDirController,
-                            decoration: InputDecoration(
-                              labelText: tr(
-                                context,
-                                zh: '远程目录',
-                                en: 'Remote Dir',
+                            items: const [
+                              DropdownMenuItem(
+                                value: SyncBackend.webdav,
+                                child: Text('WebDAV'),
                               ),
-                              prefixIcon: const Icon(Icons.folder_outlined),
-                            ),
+                              DropdownMenuItem(
+                                value: SyncBackend.s3,
+                                child: Text('S3'),
+                              ),
+                            ],
+                            onChanged: appState.syncing || _busy
+                                ? null
+                                : (value) {
+                                    if (value != null) {
+                                      setState(() => _backend = value);
+                                    }
+                                  },
                           ),
                           const SizedBox(height: 10),
-                        ],
-                        DropdownButtonFormField<ConflictStrategy>(
-                          initialValue: _conflictStrategy,
-                          decoration: InputDecoration(
-                            labelText: tr(
-                              context,
-                              zh: '冲突策略',
-                              en: 'Conflict Strategy',
-                            ),
-                            prefixIcon: const Icon(Icons.rule_outlined),
-                          ),
-                          items: [
-                            DropdownMenuItem(
-                              value: ConflictStrategy.lastWriteWins,
-                              child: Text(
-                                tr(
+                          if (_backend == SyncBackend.s3)
+                            ..._buildS3Fields(context),
+                          if (_backend == SyncBackend.webdav) ...[
+                            TextFormField(
+                              controller: _urlController,
+                              decoration: InputDecoration(
+                                labelText: tr(
                                   context,
-                                  zh: '最后写入优先',
-                                  en: 'Last Write Wins',
+                                  zh: '服务器地址',
+                                  en: 'Server URL',
+                                ),
+                                hintText: 'https://dav.example.com',
+                                prefixIcon: const Icon(Icons.dns_outlined),
+                              ),
+                              validator: (value) =>
+                                  (value == null || value.trim().isEmpty)
+                                  ? tr(context, zh: '必填项', en: 'Required')
+                                  : null,
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _userController,
+                              decoration: InputDecoration(
+                                labelText: tr(
+                                  context,
+                                  zh: '用户名',
+                                  en: 'Username',
+                                ),
+                                prefixIcon: const Icon(Icons.person_outline),
+                              ),
+                              validator: (value) =>
+                                  (value == null || value.trim().isEmpty)
+                                  ? tr(context, zh: '必填项', en: 'Required')
+                                  : null,
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              decoration: InputDecoration(
+                                labelText: tr(
+                                  context,
+                                  zh: '密码',
+                                  en: 'Password',
+                                ),
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  onPressed: () {
+                                    setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    );
+                                  },
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility
+                                        : Icons.visibility_off,
+                                  ),
                                 ),
                               ),
+                              validator: (value) =>
+                                  (value == null || value.trim().isEmpty)
+                                  ? tr(context, zh: '必填项', en: 'Required')
+                                  : null,
                             ),
-                            DropdownMenuItem(
-                              value: ConflictStrategy.keepBoth,
-                              child: Text(
-                                tr(context, zh: '保留双方', en: 'Keep Both'),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _remoteDirController,
+                              decoration: InputDecoration(
+                                labelText: tr(
+                                  context,
+                                  zh: '远程目录',
+                                  en: 'Remote Dir',
+                                ),
+                                prefixIcon: const Icon(Icons.folder_outlined),
                               ),
                             ),
+                            const SizedBox(height: 10),
                           ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _conflictStrategy = value);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (appState.lastSyncAt != null)
-                Text(
-                  '${tr(context, zh: '上次同步：', en: 'Last sync: ')}${DateFormat('yyyy-MM-dd HH:mm').format(appState.lastSyncAt!)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.shield_outlined,
-                      size: 18,
-                      color: colors.onTertiaryContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        tr(
-                          context,
-                          zh: '账号密码仅保存在本机。',
-                          en: 'Credentials are only stored on this device.',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onTertiaryContainer,
-                          height: 1.35,
-                        ),
+                          DropdownButtonFormField<ConflictStrategy>(
+                            isExpanded: true,
+                            initialValue: _conflictStrategy,
+                            decoration: InputDecoration(
+                              labelText: tr(
+                                context,
+                                zh: '冲突策略',
+                                en: 'Conflict Strategy',
+                              ),
+                              prefixIcon: const Icon(Icons.rule_outlined),
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: ConflictStrategy.lastWriteWins,
+                                child: Text(
+                                  tr(
+                                    context,
+                                    zh: '最后写入优先',
+                                    en: 'Last Write Wins',
+                                  ),
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: ConflictStrategy.keepBoth,
+                                child: Text(
+                                  tr(context, zh: '保留双方', en: 'Keep Both'),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _conflictStrategy = value);
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                if (appState.lastSyncAt != null)
+                  Text(
+                    '${tr(context, zh: '上次同步：', en: 'Last sync: ')}${DateFormat('yyyy-MM-dd HH:mm').format(appState.lastSyncAt!)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 18,
+                        color: colors.onTertiaryContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            context,
+                            zh: '账号密码仅保存在本机。',
+                            en: 'Credentials are only stored on this device.',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colors.onTertiaryContainer,
+                                height: 1.35,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
       bottomNavigationBar: Consumer<DiaryAppState>(
         builder: (context, appState, _) {
-          return SafeArea(
-            minimum: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FilledButton.icon(
-                  onPressed: appState.syncing || _busy
-                      ? null
-                      : () => _runBusy(() => _saveAndTest(appState)),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
-                  ),
-                  icon: const Icon(Icons.network_check_outlined),
-                  label: Text(
-                    tr(context, zh: '保存并测试连接', en: 'Save & Test Connection'),
-                  ),
+          return Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: SafeArea(
+                minimum: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: appState.syncing || _busy
+                          ? null
+                          : () => _runBusy(() => _saveAndTest(appState)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 52),
+                      ),
+                      icon: const Icon(Icons.network_check_outlined),
+                      label: Text(
+                        tr(
+                          context,
+                          zh: '保存并测试连接',
+                          en: 'Save & Test Connection',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: appState.syncing || _busy
+                          ? null
+                          : () => _runBusy(() => _syncNow(appState)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                      ),
+                      icon: appState.syncing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync),
+                      label: Text(
+                        appState.syncing
+                            ? tr(context, zh: '同步中...', en: 'Syncing...')
+                            : tr(context, zh: '立即同步', en: 'Sync now'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  onPressed: appState.syncing || _busy
-                      ? null
-                      : () => _runBusy(() => _syncNow(appState)),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                  ),
-                  icon: appState.syncing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.sync),
-                  label: Text(
-                    appState.syncing
-                        ? tr(context, zh: '同步中...', en: 'Syncing...')
-                        : tr(context, zh: '立即同步', en: 'Sync now'),
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         },

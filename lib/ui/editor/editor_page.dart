@@ -9,8 +9,10 @@ import 'package:diary/services/storage_service.dart';
 import 'package:diary/ui/editor/doodle_page.dart';
 import 'package:diary/ui/motion/motion_dialog.dart';
 import 'package:diary/ui/motion/motion_route.dart';
-import 'package:diary/ui/motion/motion_spec.dart';
 import 'package:diary/ui/motion/pressable_scale.dart';
+import 'package:diary/ui/widgets/diary_text.dart';
+import 'package:diary/ui/widgets/entry_meta_icons.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -34,23 +36,9 @@ class EditorPage extends StatefulWidget {
 class _EditorPageState extends State<EditorPage> {
   static const _moodOptions = ['🙂', '😀', '🥰', '🤩', '😐', '☹️'];
   static const _weatherOptions = ['☀️', '🌤️', '☁️', '🌧️', '❄️', '🌫️'];
-  static const _moodIconMap = <String, IconData>{
-    '🙂': LucideIcons.smile,
-    '😀': LucideIcons.laugh,
-    '🥰': LucideIcons.heart,
-    '🤩': LucideIcons.sparkles,
-    '😐': LucideIcons.meh,
-    '☹️': LucideIcons.frown,
-  };
-  static const _weatherIconMap = <String, IconData>{
-    '☀️': LucideIcons.sun,
-    '🌤️': LucideIcons.cloudSun,
-    '☁️': LucideIcons.cloudy,
-    '🌧️': LucideIcons.cloudRain,
-    '❄️': LucideIcons.cloudSnow,
-    '🌫️': LucideIcons.cloudFog,
-  };
-
+  late final _titleController = TextEditingController(
+    text: widget.initialEntry?.title,
+  );
   final _moodDescController = TextEditingController();
   final _weatherDescController = TextEditingController();
   final _locationController = TextEditingController();
@@ -101,6 +89,7 @@ class _EditorPageState extends State<EditorPage> {
 
   @override
   void dispose() {
+    _titleController.dispose();
     _moodDescController.dispose();
     _weatherDescController.dispose();
     _locationController.dispose();
@@ -123,10 +112,8 @@ class _EditorPageState extends State<EditorPage> {
     return ('', trimmed);
   }
 
-  IconData _moodIcon(String value) => _moodIconMap[value] ?? LucideIcons.smile;
-
-  IconData _weatherIcon(String value) =>
-      _weatherIconMap[value] ?? LucideIcons.cloud;
+  IconData _moodIcon(String value) => parseMoodMeta(value).icon;
+  IconData _weatherIcon(String value) => parseWeatherMeta(value).icon;
 
   String _joinMeta(String icon, String desc) {
     final symbol = icon.trim();
@@ -453,7 +440,7 @@ class _EditorPageState extends State<EditorPage> {
     final existing = widget.initialEntry;
     final entry = DiaryEntry(
       id: existing?.id ?? const Uuid().v4(),
-      title: '',
+      title: _titleController.text.trim(),
       deltaJson: jsonEncode(_quillController.document.toDelta().toJson()),
       plainText: plainText,
       createdAt: existing?.createdAt ?? now,
@@ -490,7 +477,7 @@ class _EditorPageState extends State<EditorPage> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, modalSetState) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               16,
               8,
@@ -512,10 +499,16 @@ class _EditorPageState extends State<EditorPage> {
                   children: [
                     for (final mood in _moodOptions)
                       ChoiceChip(
-                        label: Icon(_moodIcon(mood), size: 18),
+                        label: Icon(
+                          _moodIcon(mood),
+                          size: 18,
+                          semanticLabel: mood,
+                        ),
+                        showCheckmark: false,
                         selected: selectedMood == mood,
-                        onSelected: (_) =>
-                            modalSetState(() => selectedMood = mood),
+                        onSelected: (selected) => modalSetState(
+                          () => selectedMood = selected ? mood : '',
+                        ),
                       ),
                   ],
                 ),
@@ -568,7 +561,7 @@ class _EditorPageState extends State<EditorPage> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, modalSetState) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               16,
               8,
@@ -590,10 +583,16 @@ class _EditorPageState extends State<EditorPage> {
                   children: [
                     for (final weather in _weatherOptions)
                       ChoiceChip(
-                        label: Icon(_weatherIcon(weather), size: 18),
+                        label: Icon(
+                          _weatherIcon(weather),
+                          size: 18,
+                          semanticLabel: weather,
+                        ),
+                        showCheckmark: false,
                         selected: selectedWeather == weather,
-                        onSelected: (_) =>
-                            modalSetState(() => selectedWeather = weather),
+                        onSelected: (selected) => modalSetState(
+                          () => selectedWeather = selected ? weather : '',
+                        ),
                       ),
                   ],
                 ),
@@ -646,8 +645,11 @@ class _EditorPageState extends State<EditorPage> {
       child: IconButton(
         iconSize: 22,
         style: IconButton.styleFrom(
-          minimumSize: const Size(44, 36),
-          maximumSize: const Size(44, 36),
+          backgroundColor: active
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
+          minimumSize: const Size.square(44),
+          maximumSize: const Size.square(44),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -690,7 +692,7 @@ class _EditorPageState extends State<EditorPage> {
                         : _moodDescController.text.trim(),
                   ),
                   showCheckmark: false,
-                  selected: true,
+                  selected: _selectedMood.isNotEmpty,
                   onSelected: (_) => _openMoodSheet(),
                 ),
               ),
@@ -709,7 +711,7 @@ class _EditorPageState extends State<EditorPage> {
                         : _weatherDescController.text.trim(),
                   ),
                   showCheckmark: false,
-                  selected: true,
+                  selected: _selectedWeather.isNotEmpty,
                   onSelected: (_) => _openWeatherSheet(),
                 ),
               ),
@@ -719,7 +721,7 @@ class _EditorPageState extends State<EditorPage> {
                   avatar: const Icon(Icons.schedule_outlined, size: 18),
                   label: Text(dateText),
                   showCheckmark: false,
-                  selected: true,
+                  selected: false,
                   onSelected: (_) => _pickEventAt(),
                 ),
               ),
@@ -733,7 +735,7 @@ class _EditorPageState extends State<EditorPage> {
                     : const Icon(Icons.my_location_outlined, size: 18),
                 label: Text(locationText, overflow: TextOverflow.ellipsis),
                 showCheckmark: false,
-                selected: true,
+                selected: _locationController.text.trim().isNotEmpty,
                 onSelected: (_) => _locate(),
               ),
             ],
@@ -750,7 +752,10 @@ class _EditorPageState extends State<EditorPage> {
                 gradient: LinearGradient(
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
-                  colors: [colors.surface, colors.surface.withValues(alpha: 0)],
+                  colors: [
+                    colors.surfaceContainerLowest,
+                    colors.surfaceContainerLowest.withValues(alpha: 0),
+                  ],
                 ),
               ),
             ),
@@ -778,150 +783,137 @@ class _EditorPageState extends State<EditorPage> {
     );
   }
 
-  Widget _buildFloatingToolbar(double keyboardInset) {
-    final bottomInset = keyboardInset > 0 ? 6.0 : 8.0;
-    final colors = Theme.of(context).colorScheme;
-    return AnimatedPositioned(
-      duration: MotionSpec.popupDuration,
-      curve: MotionSpec.popupCurve,
-      left: 10,
-      right: 10,
-      bottom: bottomInset,
-      child: SafeArea(
-        top: false,
-        bottom: keyboardInset <= 0,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Material(
-            elevation: 0,
-            color: colors.surface,
-            child: SizedBox(
-              height: 36,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    _formatButton(
-                      icon: Icons.add_photo_alternate_outlined,
-                      tooltip: tr(context, zh: '添加附件', en: 'Add attachment'),
-                      onTap: _openAttachmentActions,
-                    ),
-                    _formatButton(
-                      icon: Icons.format_bold,
-                      tooltip: tr(context, zh: '加粗', en: 'Bold'),
-                      onTap: () => _toggleAttribute(Attribute.bold),
-                      active: _isAttributeEnabled(Attribute.bold),
-                    ),
-                    _formatButton(
-                      icon: Icons.format_italic,
-                      tooltip: tr(context, zh: '斜体', en: 'Italic'),
-                      onTap: () => _toggleAttribute(Attribute.italic),
-                      active: _isAttributeEnabled(Attribute.italic),
-                    ),
-                    _formatButton(
-                      icon: Icons.format_underline,
-                      tooltip: tr(context, zh: '下划线', en: 'Underline'),
-                      onTap: () => _toggleAttribute(Attribute.underline),
-                      active: _isAttributeEnabled(Attribute.underline),
-                    ),
-                    _formatButton(
-                      icon: Icons.strikethrough_s,
-                      tooltip: tr(context, zh: '删除线', en: 'Strike'),
-                      onTap: () => _toggleAttribute(Attribute.strikeThrough),
-                      active: _isAttributeEnabled(Attribute.strikeThrough),
-                    ),
-                    _formatButton(
-                      icon: Icons.format_list_bulleted,
-                      tooltip: tr(context, zh: '无序列表', en: 'Bullet List'),
-                      onTap: () => _toggleAttribute(Attribute.ul),
-                      active: _isAttributeEnabled(Attribute.ul),
-                    ),
-                    _formatButton(
-                      icon: Icons.format_list_numbered,
-                      tooltip: tr(context, zh: '有序列表', en: 'Numbered List'),
-                      onTap: () => _toggleAttribute(Attribute.ol),
-                      active: _isAttributeEnabled(Attribute.ol),
-                    ),
-                    _formatButton(
-                      icon: Icons.format_quote,
-                      tooltip: tr(context, zh: '引用', en: 'Quote'),
-                      onTap: () => _toggleAttribute(Attribute.blockQuote),
-                      active: _isAttributeEnabled(Attribute.blockQuote),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: tr(context, zh: '更多格式', en: 'More'),
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'h1':
-                            _setHeader(Attribute.h1);
-                            break;
-                          case 'h2':
-                            _setHeader(Attribute.h2);
-                            break;
-                          case 'h3':
-                            _setHeader(Attribute.h3);
-                            break;
-                          case 'p':
-                            _quillController.formatSelection(
-                              Attribute.clone(Attribute.h1, null),
-                            );
-                            setState(() {});
-                            break;
-                          case 'left':
-                            _setAlign(Attribute.leftAlignment);
-                            break;
-                          case 'center':
-                            _setAlign(Attribute.centerAlignment);
-                            break;
-                          case 'right':
-                            _setAlign(Attribute.rightAlignment);
-                            break;
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'h1',
-                          child: Text(tr(context, zh: '标题 1', en: 'Heading 1')),
-                        ),
-                        PopupMenuItem(
-                          value: 'h2',
-                          child: Text(tr(context, zh: '标题 2', en: 'Heading 2')),
-                        ),
-                        PopupMenuItem(
-                          value: 'h3',
-                          child: Text(tr(context, zh: '标题 3', en: 'Heading 3')),
-                        ),
-                        PopupMenuItem(
-                          value: 'p',
-                          child: Text(tr(context, zh: '正文', en: 'Body')),
-                        ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(
-                          value: 'left',
-                          child: Text(tr(context, zh: '左对齐', en: 'Align Left')),
-                        ),
-                        PopupMenuItem(
-                          value: 'center',
-                          child: Text(
-                            tr(context, zh: '居中', en: 'Align Center'),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'right',
-                          child: Text(
-                            tr(context, zh: '右对齐', en: 'Align Right'),
-                          ),
-                        ),
-                      ],
-                      child: const SizedBox(
-                        width: 44,
-                        height: 36,
-                        child: Icon(Icons.tune, size: 22),
+  Widget _buildFloatingToolbar() {
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 10,
+      child: Center(
+        child: GlassPanel(
+          radius: 27,
+          child: SizedBox(
+            height: 54,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
+                  _formatButton(
+                    icon: LucideIcons.imagePlus,
+                    tooltip: tr(context, zh: '添加附件', en: 'Add attachment'),
+                    onTap: _openAttachmentActions,
+                  ),
+                  const SizedBox(height: 24, child: VerticalDivider(width: 12)),
+                  _formatButton(
+                    icon: Icons.format_bold,
+                    tooltip: tr(context, zh: '加粗', en: 'Bold'),
+                    onTap: () => _toggleAttribute(Attribute.bold),
+                    active: _isAttributeEnabled(Attribute.bold),
+                  ),
+                  _formatButton(
+                    icon: Icons.format_italic,
+                    tooltip: tr(context, zh: '斜体', en: 'Italic'),
+                    onTap: () => _toggleAttribute(Attribute.italic),
+                    active: _isAttributeEnabled(Attribute.italic),
+                  ),
+                  _formatButton(
+                    icon: Icons.format_underline,
+                    tooltip: tr(context, zh: '下划线', en: 'Underline'),
+                    onTap: () => _toggleAttribute(Attribute.underline),
+                    active: _isAttributeEnabled(Attribute.underline),
+                  ),
+                  _formatButton(
+                    icon: Icons.strikethrough_s,
+                    tooltip: tr(context, zh: '删除线', en: 'Strike'),
+                    onTap: () => _toggleAttribute(Attribute.strikeThrough),
+                    active: _isAttributeEnabled(Attribute.strikeThrough),
+                  ),
+                  _formatButton(
+                    icon: Icons.format_list_bulleted,
+                    tooltip: tr(context, zh: '无序列表', en: 'Bullet List'),
+                    onTap: () => _toggleAttribute(Attribute.ul),
+                    active: _isAttributeEnabled(Attribute.ul),
+                  ),
+                  _formatButton(
+                    icon: Icons.format_list_numbered,
+                    tooltip: tr(context, zh: '有序列表', en: 'Numbered List'),
+                    onTap: () => _toggleAttribute(Attribute.ol),
+                    active: _isAttributeEnabled(Attribute.ol),
+                  ),
+                  _formatButton(
+                    icon: Icons.format_quote,
+                    tooltip: tr(context, zh: '引用', en: 'Quote'),
+                    onTap: () => _toggleAttribute(Attribute.blockQuote),
+                    active: _isAttributeEnabled(Attribute.blockQuote),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: tr(context, zh: '更多格式', en: 'More'),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'h1':
+                          _setHeader(Attribute.h1);
+                          break;
+                        case 'h2':
+                          _setHeader(Attribute.h2);
+                          break;
+                        case 'h3':
+                          _setHeader(Attribute.h3);
+                          break;
+                        case 'p':
+                          _quillController.formatSelection(
+                            Attribute.clone(Attribute.h1, null),
+                          );
+                          setState(() {});
+                          break;
+                        case 'left':
+                          _setAlign(Attribute.leftAlignment);
+                          break;
+                        case 'center':
+                          _setAlign(Attribute.centerAlignment);
+                          break;
+                        case 'right':
+                          _setAlign(Attribute.rightAlignment);
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'h1',
+                        child: Text(tr(context, zh: '标题 1', en: 'Heading 1')),
                       ),
+                      PopupMenuItem(
+                        value: 'h2',
+                        child: Text(tr(context, zh: '标题 2', en: 'Heading 2')),
+                      ),
+                      PopupMenuItem(
+                        value: 'h3',
+                        child: Text(tr(context, zh: '标题 3', en: 'Heading 3')),
+                      ),
+                      PopupMenuItem(
+                        value: 'p',
+                        child: Text(tr(context, zh: '正文', en: 'Body')),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'left',
+                        child: Text(tr(context, zh: '左对齐', en: 'Align Left')),
+                      ),
+                      PopupMenuItem(
+                        value: 'center',
+                        child: Text(tr(context, zh: '居中', en: 'Align Center')),
+                      ),
+                      PopupMenuItem(
+                        value: 'right',
+                        child: Text(tr(context, zh: '右对齐', en: 'Align Right')),
+                      ),
+                    ],
+                    child: const SizedBox(
+                      width: 44,
+                      height: 36,
+                      child: Icon(Icons.tune, size: 22),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -932,96 +924,114 @@ class _EditorPageState extends State<EditorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isSaving = _saving;
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
-    final editorBottomPadding = 36.0 + (keyboardInset > 0 ? 6.0 : 8.0) + 8.0;
-    final colors = Theme.of(context).colorScheme;
-
+    final t = Theme.of(context);
+    final isNew = widget.initialEntry == null;
     final page = Scaffold(
       appBar: AppBar(
-        title: Text(tr(context, zh: '编辑日记', en: 'Edit Entry')),
+        title: Text(
+          isNew
+              ? tr(context, zh: '写日记', en: 'New entry')
+              : tr(context, zh: '编辑日记', en: 'Edit entry'),
+        ),
         actions: [
-          TextButton(
-            onPressed: isSaving ? null : _save,
-            child: isSaving
-                ? const SizedBox(
-                    height: 16,
-                    width: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(tr(context, zh: '保存', en: 'Save')),
+          PressableScale(
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: t.colorScheme.onPrimary,
+                      ),
+                    )
+                  : Text(tr(context, zh: '保存', en: 'Save')),
+            ),
           ),
         ],
       ),
       body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildStatusBar(),
-                      if (_attachments.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        _buildAttachmentsStrip(),
-                      ],
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      0,
-                      12,
-                      editorBottomPadding,
-                    ),
-                    child: Material(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(22),
-                      child: QuillEditor.basic(
-                        controller: _quillController,
-                        focusNode: _editorFocusNode,
-                        scrollController: _editorScrollController,
-                        config: QuillEditorConfig(
-                          placeholder: tr(
-                            context,
-                            zh: '开始写下这一刻...',
-                            en: 'Start writing this moment...',
+        child: ContentWidth(
+          width: 880,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                  child: Card(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final inset = box.maxWidth >= 600 ? 36.0 : 18.0;
+                        return SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(inset, 14, inset, 90),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildStatusBar(),
+                              if (_attachments.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                _buildAttachmentsStrip(),
+                              ],
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _titleController,
+                                style: t.textTheme.headlineSmall,
+                                textInputAction: TextInputAction.next,
+                                onSubmitted: (_) =>
+                                    _editorFocusNode.requestFocus(),
+                                decoration: InputDecoration.collapsed(
+                                  hintText: tr(context, zh: '标题', en: 'Title'),
+                                  hintStyle: t.textTheme.headlineSmall!
+                                      .copyWith(color: t.colorScheme.outline),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const Divider(),
+                              GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onTap: _editorFocusNode.requestFocus,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: (box.maxHeight - 240).clamp(
+                                      80.0,
+                                      double.infinity,
+                                    ),
+                                  ),
+                                  child: QuillEditor.basic(
+                                    controller: _quillController,
+                                    focusNode: _editorFocusNode,
+                                    scrollController: _editorScrollController,
+                                    config: QuillEditorConfig(
+                                      scrollable: false,
+                                      customStyles: diaryText(context),
+                                      scrollBottomInset: 84,
+                                      placeholder: tr(
+                                        context,
+                                        zh: '写下此刻的想法…',
+                                        en: 'What’s on your mind?',
+                                      ),
+                                      padding: const EdgeInsets.only(
+                                        top: 18,
+                                        bottom: 18,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 22,
-              right: 22,
-              bottom: editorBottomPadding + 4,
-              child: IgnorePointer(
-                child: Container(
-                  height: 14,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        colors.surface.withValues(alpha: 0.95),
-                        colors.surface.withValues(alpha: 0),
-                      ],
+                        );
+                      },
                     ),
                   ),
                 ),
               ),
-            ),
-            _buildFloatingToolbar(keyboardInset),
-          ],
+              ListenableBuilder(
+                listenable: _quillController,
+                builder: (_, _) => _buildFloatingToolbar(),
+              ),
+            ],
+          ),
         ),
       ),
     );

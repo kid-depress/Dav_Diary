@@ -4,14 +4,15 @@ import 'package:diary/data/models/diary_entry.dart';
 import 'package:diary/ui/calendar/calendar_page.dart';
 import 'package:diary/ui/editor/editor_page.dart';
 import 'package:diary/ui/home/home_page.dart';
-import 'package:diary/ui/motion/motion_dialog.dart';
 import 'package:diary/ui/motion/motion_route.dart';
 import 'package:diary/ui/motion/motion_spec.dart';
 import 'package:diary/ui/motion/motion_tab_switcher.dart';
 import 'package:diary/ui/motion/pressable_scale.dart';
 import 'package:diary/ui/preview/entry_preview_page.dart';
 import 'package:diary/ui/settings/settings_page.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 class HomeShell extends StatefulWidget {
@@ -22,469 +23,523 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const _tabletBreakpoint = 900.0;
   int _index = 0;
-  String _homeQuery = '';
-  bool _homeBottomBarVisible = true;
-  bool _showHomeScrollToTop = false;
-  int _homeScrollToTopSignal = 0;
-
-  Future<void> _openEditor([DiaryEntry? entry]) async {
-    await Navigator.of(
-      context,
-    ).push<bool>(buildPageTransitionRoute(EditorPage(initialEntry: entry)));
-    if (!mounted) {
-      return;
-    }
-    await context.read<DiaryAppState>().refreshEntries();
-  }
-
-  Future<void> _openPreview(DiaryEntry entry) async {
-    await Navigator.of(
-      context,
-    ).push<bool>(buildCardExpandPreviewRoute(EntryPreviewPage(entry: entry)));
-    if (!mounted) {
-      return;
-    }
-    await context.read<DiaryAppState>().refreshEntries();
-  }
-
-  Future<void> _openHomeSearchDialog() async {
-    final controller = TextEditingController(text: _homeQuery);
-    final result = await showMotionDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr(context, zh: '\u641C\u7D22', en: 'Search')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: tr(
-              context,
-              zh: '\u641C\u7D22\u6807\u9898\u6216\u5185\u5BB9',
-              en: 'Search title or content',
-            ),
-            prefixIcon: const Icon(Icons.search),
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr(context, zh: '\u53D6\u6D88', en: 'Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(''),
-            child: Text(tr(context, zh: '\u6E05\u7A7A', en: 'Clear')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(tr(context, zh: '\u5B8C\u6210', en: 'Done')),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (result == null) {
-      return;
-    }
-    setState(() => _homeQuery = result);
-  }
-
-  void _selectTab(int value) {
-    if (_index == value) return;
-    setState(() {
-      _index = value;
-      if (_index != 0) {
-        _homeBottomBarVisible = true;
-        _showHomeScrollToTop = false;
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final appState = context.watch<DiaryAppState>();
-    final colors = Theme.of(context).colorScheme;
-    final titles = [
-      tr(context, zh: '\u4E3B\u9875', en: 'Home'),
-      tr(context, zh: '\u65E5\u5386', en: 'Calendar'),
-      tr(context, zh: '\u8BBE\u7F6E', en: 'Settings'),
-    ];
-    final showDailyQuote =
-        _index == 0 &&
-        appState.dailyQuoteEnabled &&
-        appState.dailyQuoteText.trim().isNotEmpty;
-    final pages = [
-      HomePage(
-        onCreate: () => _openEditor(),
-        onOpen: _openPreview,
-        query: _homeQuery,
-        scrollToTopSignal: _homeScrollToTopSignal,
-        onScrollStateChanged: (extended) {
-          final bottomVisible = extended;
-          final showTopArrow = !extended;
-          if (_homeBottomBarVisible == bottomVisible &&
-              _showHomeScrollToTop == showTopArrow) {
-            return;
-          }
-          setState(() {
-            _homeBottomBarVisible = bottomVisible;
-            _showHomeScrollToTop = showTopArrow;
-          });
-        },
-      ),
-      CalendarPage(onOpen: _openPreview),
-      const SettingsPage(),
-    ];
-    final destinations = [
-      NavigationDestination(
-        icon: const Icon(Icons.grid_view_rounded),
-        label: tr(context, zh: '\u4E3B\u9875', en: 'Home'),
-      ),
-      NavigationDestination(
-        icon: const Icon(Icons.calendar_month_outlined),
-        label: tr(context, zh: '\u65E5\u5386', en: 'Calendar'),
-      ),
-      NavigationDestination(
-        icon: const Icon(Icons.more_horiz),
-        label: tr(context, zh: '\u66F4\u591A', en: 'More'),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isTablet = constraints.maxWidth >= _tabletBreakpoint;
-        return Scaffold(
-          appBar: AppBar(
-            toolbarHeight: 72,
-            titleSpacing: 22,
-            title: AnimatedSwitcher(
-              duration: MotionSpec.tabSwitchDuration,
-              switchInCurve: MotionSpec.emphasizedDecelerate,
-              switchOutCurve: MotionSpec.emphasizedAccelerate,
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: AlignmentDirectional.centerStart,
-                children: [...previousChildren, ?currentChild],
-              ),
-              child: KeyedSubtree(
-                key: ValueKey<String>('appbar_title_$_index'),
-                child: _index == 0
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(
-                              context,
-                              zh: 'THE LIVING ARCHIVE',
-                              en: 'THE LIVING ARCHIVE',
-                            ),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: colors.tertiary,
-                                  letterSpacing: 1.3,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            titles[_index],
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          if (showDailyQuote) ...[
-                            const SizedBox(height: 1),
-                            Text(
-                              appState.dailyQuoteText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: colors.onSurfaceVariant.withValues(
-                                      alpha: 0.9,
-                                    ),
-                                  ),
-                            ),
-                          ],
-                        ],
-                      )
-                    : Text(
-                        titles[_index],
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-              ),
-            ),
-            flexibleSpace: ClipRect(
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: colors.surface),
-              ),
-            ),
-            actions: _index == 0
-                ? [
-                    _TopRoundIconButton(
-                      tooltip: tr(context, zh: '\u641C\u7D22', en: 'Search'),
-                      icon: Icons.search,
-                      active: _homeQuery.isNotEmpty,
-                      onTap: _openHomeSearchDialog,
-                    ),
-                    const SizedBox(width: 10),
-                  ]
-                : const [SizedBox(width: 4)],
-          ),
-          body: isTablet
-              ? Row(
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(12, 14, 0, 12),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: NavigationRail(
-                        selectedIndex: _index,
-                        onDestinationSelected: _selectTab,
-                        labelType: NavigationRailLabelType.all,
-                        useIndicator: true,
-                        indicatorColor: colors.secondaryContainer,
-                        backgroundColor: Colors.transparent,
-                        destinations: destinations
-                            .map(
-                              (item) => NavigationRailDestination(
-                                icon: item.icon,
-                                selectedIcon: item.selectedIcon,
-                                label: Text(item.label),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: MotionTabSwitcher(index: _index, children: pages),
-                    ),
-                  ],
-                )
-              : MotionTabSwitcher(index: _index, children: pages),
-          floatingActionButton: _index == 0
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    AnimatedScale(
-                      scale: _showHomeScrollToTop ? 1.0 : 0.5,
-                      duration: MotionSpec.popupDuration,
-                      curve: MotionSpec.popupCurve,
-                      child: AnimatedOpacity(
-                        opacity: _showHomeScrollToTop ? 1.0 : 0.0,
-                        duration: MotionSpec.popupDuration,
-                        curve: MotionSpec.popupCurve,
-                        child: IgnorePointer(
-                          ignoring: !_showHomeScrollToTop,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: FloatingActionButton.small(
-                              heroTag: 'home_scroll_to_top',
-                              onPressed: () {
-                                setState(() {
-                                  _homeScrollToTopSignal++;
-                                  _homeBottomBarVisible = true;
-                                  _showHomeScrollToTop = false;
-                                });
-                              },
-                              backgroundColor: colors.surfaceContainerHigh,
-                              foregroundColor: colors.onSurface,
-                              child: const Icon(Icons.keyboard_arrow_up),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _PrimaryGradientFab(onPressed: () => _openEditor()),
-                  ],
-                )
-              : null,
-          bottomNavigationBar: isTablet
-              ? null
-              : TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: 0,
-                    end: (_index == 0 && !_homeBottomBarVisible) ? 0 : 1,
-                  ),
-                  duration: MotionSpec.pageTransitionDuration,
-                  curve: MotionSpec.pageTransitionCurve,
-                  builder: (context, value, child) {
-                    return ClipRect(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        heightFactor: value,
-                        child: FractionalTranslation(
-                          translation: Offset(0, 1 - value),
-                          child: Opacity(opacity: value, child: child),
-                        ),
-                      ),
-                    );
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedSwitcher(
-                        duration: MotionSpec.popupDuration,
-                        child: appState.syncing
-                            ? const SizedBox(
-                                height: 2,
-                                child: LinearProgressIndicator(),
-                              )
-                            : const SizedBox(height: 2),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(28),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colors.shadow.withValues(alpha: 0.07),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: NavigationBar(
-                              height: 58,
-                              selectedIndex: _index,
-                              labelBehavior:
-                                  NavigationDestinationLabelBehavior.alwaysHide,
-                              onDestinationSelected: _selectTab,
-                              destinations: destinations,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-        );
-      },
-    );
-  }
-}
-
-class _PrimaryGradientFab extends StatefulWidget {
-  const _PrimaryGradientFab({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  State<_PrimaryGradientFab> createState() => _PrimaryGradientFabState();
-}
-
-class _PrimaryGradientFabState extends State<_PrimaryGradientFab>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _entrance = AnimationController(
-    duration: MotionSpec.medium2,
-    vsync: this,
-  );
-  late final Animation<double> _scale = CurvedAnimation(
-    parent: _entrance,
-    curve: MotionSpec.emphasizedDecelerate,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _entrance.forward();
-  }
+  final _search = TextEditingController();
+  bool _searching = false;
+  final _showTop = ValueNotifier(false);
+  late final _calendar = CalendarPage(onOpen: _openPreview);
+  int _scrollSignal = 0;
 
   @override
   void dispose() {
-    _entrance.dispose();
+    _search.dispose();
+    _showTop.dispose();
     super.dispose();
+  }
+
+  // Saves, deletions and attachment restores already refresh DiaryAppState.
+  void _openEditor() {
+    Navigator.of(
+      context,
+    ).push<bool>(buildPageTransitionRoute(const EditorPage()));
+  }
+
+  void _openPreview(DiaryEntry entry) {
+    Navigator.of(
+      context,
+    ).push<bool>(buildCardExpandPreviewRoute(EntryPreviewPage(entry: entry)));
+  }
+
+  void _select(int next) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      if (next == 0 && _index == 0) _scrollSignal++;
+      _index = next;
+    });
+  }
+
+  void _closeSearch() {
+    _search.clear();
+    FocusScope.of(context).unfocus();
+    setState(() => _searching = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final fab = PressableScale(
-      pressedScale: 0.92,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: widget.onPressed,
-          child: Ink(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.primary,
-                  Color.lerp(colors.primary, colors.secondary, 0.52)!,
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.primary.withValues(alpha: 0.28),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final header = [
+      tr(context, zh: '我的日记', en: 'My journal'),
+      tr(context, zh: '日历', en: 'Calendar'),
+      tr(context, zh: '设置', en: 'Settings'),
+    ];
+    final write = tr(context, zh: '写日记', en: 'New entry');
+    final search = tr(context, zh: '搜索日记', en: 'Search entries');
+    final navigation = _Navigation(
+      wide: wide,
+      index: _index,
+      onSelect: _select,
+    );
+    final inSearch =
+        _index == 0 && !wide && (_searching || _search.text.isNotEmpty);
+    final searchBox = TextField(
+      controller: _search,
+      autofocus: !wide,
+      textInputAction: TextInputAction.search,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        hintText: search,
+        fillColor: c.surfaceContainerLowest,
+        prefixIcon: const Icon(LucideIcons.search, size: 19),
+        suffixIcon: !wide || _search.text.isNotEmpty
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                icon: const Icon(LucideIcons.x, size: 18),
+                onPressed: _closeSearch,
+              )
+            : null,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 13),
+      ),
+    );
+    return PopScope(
+      canPop: !inSearch,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && inSearch) _closeSearch();
+      },
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(c.surface, c.primary, .057)!,
+                c.surface,
+                Color.lerp(c.surface, c.tertiary, .025)!,
+              ],
+              stops: const [0, .52, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Row(
+                  children: [
+                    if (wide)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 0, 18),
+                        child: SizedBox(
+                          width: 206,
+                          child: GlassPanel(
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      children: [
+                                        const Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                            16,
+                                            28,
+                                            16,
+                                            32,
+                                          ),
+                                          child: _Brand(),
+                                        ),
+                                        navigation,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (MediaQuery.sizeOf(context).height > 490)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      22,
+                                      14,
+                                      22,
+                                      26,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        const Divider(),
+                                        const SizedBox(height: 18),
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              LucideIcons.bookHeart,
+                                              color: c.primary,
+                                              size: 18,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            const Expanded(child: _DayCount()),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: ContentWidth(
+                        width: 1260,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                wide ? 32 : 18,
+                                wide ? 24 : 10,
+                                wide ? 32 : 18,
+                                wide ? 22 : 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: inSearch
+                                        ? searchBox
+                                        : _index == 0 && !wide
+                                        ? const _Brand()
+                                        : Text(
+                                            header[_index],
+                                            style:
+                                                theme.textTheme.headlineMedium,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                  ),
+                                  if (_index == 0 && wide) ...[
+                                    SizedBox(width: 224, child: searchBox),
+                                    const SizedBox(width: 14),
+                                    PressableScale(
+                                      child: FilledButton.icon(
+                                        onPressed: _openEditor,
+                                        icon: const Icon(
+                                          LucideIcons.squarePen,
+                                          size: 18,
+                                        ),
+                                        label: Text(write),
+                                      ),
+                                    ),
+                                  ] else if (_index == 0 && !inSearch)
+                                    IconButton.filledTonal(
+                                      style: IconButton.styleFrom(
+                                        backgroundColor:
+                                            c.surfaceContainerLowest,
+                                        foregroundColor: c.onSurface,
+                                      ),
+                                      tooltip: search,
+                                      onPressed: () =>
+                                          setState(() => _searching = true),
+                                      icon: const Icon(
+                                        LucideIcons.search,
+                                        size: 21,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: MotionTabSwitcher(
+                                index: _index,
+                                children: [
+                                  HomePage(
+                                    onCreate: _openEditor,
+                                    onOpen: _openPreview,
+                                    query: _search.text,
+                                    scrollToTopSignal: _scrollSignal,
+                                    onScrollStateChanged: (top) =>
+                                        _showTop.value = top,
+                                  ),
+                                  _calendar,
+                                  const SettingsPage(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: Selector<DiaryAppState, bool>(
+                    selector: (_, state) => state.syncing,
+                    builder: (_, syncing, _) => syncing
+                        ? const LinearProgressIndicator(minHeight: 2)
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+                if (_index == 0)
+                  Positioned(
+                    right: 22,
+                    bottom: wide ? 24 : 102,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _showTop,
+                      builder: (_, visible, button) =>
+                          visible ? button! : const SizedBox.shrink(),
+                      child: GlassPanel(
+                        radius: 24,
+                        child: IconButton(
+                          tooltip: tr(context, zh: '回到顶部', en: 'Back to top'),
+                          onPressed: () => setState(() => _scrollSignal++),
+                          icon: const Icon(LucideIcons.arrowUp),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!wide && MediaQuery.viewInsetsOf(context).bottom == 0)
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 12,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 410),
+                        child: Row(
+                          children: [
+                            Expanded(child: GlassPanel(child: navigation)),
+                            AnimatedSize(
+                              duration: MotionSpec.reduceMotion(context)
+                                  ? Duration.zero
+                                  : MotionSpec.medium2,
+                              curve: MotionSpec.emphasizedDecelerate,
+                              alignment: Alignment.centerRight,
+                              clipBehavior: Clip.none,
+                              child: _index != 0
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(left: 12),
+                                      child: PressableScale(
+                                        pressedScale: .9,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: c.primary.withValues(
+                                                  alpha: .26,
+                                                ),
+                                                offset: const Offset(0, 7),
+                                                blurRadius: 16,
+                                              ),
+                                            ],
+                                          ),
+                                          child: IconButton.filled(
+                                            tooltip: write,
+                                            onPressed: _openEditor,
+                                            style: IconButton.styleFrom(
+                                              fixedSize: const Size.square(62),
+                                            ),
+                                            icon: const Icon(
+                                              LucideIcons.squarePen,
+                                              size: 25,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
-            child: Icon(Icons.edit_outlined, color: colors.onPrimary),
           ),
         ),
       ),
     );
-    if (MotionSpec.reduceMotion(context)) {
-      return fab;
-    }
-    return ScaleTransition(scale: _scale, child: fab);
   }
 }
 
-class _TopRoundIconButton extends StatelessWidget {
-  const _TopRoundIconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-    this.active = false,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool active;
+class _DayCount extends StatelessWidget {
+  const _DayCount();
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: active
-            ? colors.secondaryContainer
-            : colors.surfaceContainerHigh.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(
-              icon,
-              size: 20,
-              color: active ? colors.primary : colors.onSurfaceVariant,
+    final days = context.select(
+      (DiaryAppState state) => state.markedDays.length,
+    );
+    final theme = Theme.of(context);
+    return Text(
+      tr(context, zh: '已记录 $days 天', en: '$days days logged'),
+      style: theme.textTheme.bodySmall!.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _Brand extends StatelessWidget {
+  const _Brand();
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: ShapeDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(t.colorScheme.primary, t.colorScheme.surface, .25)!,
+                t.colorScheme.primary,
+              ],
+            ),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
           ),
+          child: Icon(
+            LucideIcons.feather,
+            color: t.colorScheme.onPrimary,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Kidiary',
+              style: t.textTheme.headlineSmall!.copyWith(letterSpacing: -.9),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Navigation extends StatelessWidget {
+  const _Navigation({
+    required this.index,
+    required this.wide,
+    required this.onSelect,
+  });
+  final int index;
+  final bool wide;
+  final ValueChanged<int> onSelect;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final labels = [
+      tr(context, zh: '日记', en: 'Journal'),
+      tr(context, zh: '日历', en: 'Calendar'),
+      tr(context, zh: '设置', en: 'Settings'),
+    ];
+    const icons = [
+      LucideIcons.bookOpen,
+      LucideIcons.calendarDays,
+      LucideIcons.settings,
+    ];
+    final reduced = MotionSpec.reduceMotion(context);
+    return Padding(
+      padding: EdgeInsets.all(wide ? 12 : 5),
+      child: SizedBox(
+        height: wide ? 168 : 54,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AnimatedAlign(
+              duration: reduced ? Duration.zero : MotionSpec.medium4,
+              curve: MotionSpec.spring,
+              alignment: wide
+                  ? Alignment(0, index - 1.0)
+                  : Alignment(index - 1.0, 0),
+              child: FractionallySizedBox(
+                widthFactor: wide ? 1 : 1 / 3,
+                heightFactor: wide ? 1 / 3 : 1,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: Color.lerp(
+                      c.surfaceContainerLowest,
+                      c.primary,
+                      .14,
+                    )!,
+                    shape: wide
+                        ? RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(19),
+                          )
+                        : const StadiumBorder(),
+                  ),
+                ),
+              ),
+            ),
+            Flex(
+              direction: wide ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == index,
+                      button: true,
+                      child: PressableScale(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(26),
+                          onTap: () => onSelect(i),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: wide ? 16 : 3,
+                              vertical: 4,
+                            ),
+                            child: Flex(
+                              direction: wide ? Axis.horizontal : Axis.vertical,
+                              mainAxisAlignment: wide
+                                  ? MainAxisAlignment.start
+                                  : MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  icons[i],
+                                  size: 21,
+                                  color: i == index
+                                      ? c.primary
+                                      : c.onSurfaceVariant,
+                                ),
+                                SizedBox(
+                                  width: wide ? 14 : 0,
+                                  height: wide ? 0 : 3,
+                                ),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      labels[i],
+                                      style: TextStyle(
+                                        fontWeight: i == index
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        fontSize: wide ? 15 : 11,
+                                        color: i == index
+                                            ? c.primary
+                                            : c.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );

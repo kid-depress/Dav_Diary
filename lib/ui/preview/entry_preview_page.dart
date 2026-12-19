@@ -9,10 +9,13 @@ import 'package:diary/ui/editor/editor_page.dart';
 import 'package:diary/ui/motion/motion_dialog.dart';
 import 'package:diary/ui/motion/motion_route.dart';
 import 'package:diary/ui/preview/attachment_preview_page.dart';
+import 'package:diary/ui/widgets/diary_text.dart';
 import 'package:diary/ui/widgets/entry_meta_icons.dart';
+import 'package:diary/ui/widgets/surfaces.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 class EntryPreviewPage extends StatefulWidget {
@@ -237,7 +240,7 @@ class _EntryPreviewPageState extends State<EntryPreviewPage> {
       return InkWell(
         onTap: () => _openAttachment(attachment),
         borderRadius: BorderRadius.circular(16),
-        child: ClipRRect(
+        child: ClipRSuperellipse(
           borderRadius: BorderRadius.circular(16),
           child: SizedBox(
             width: size,
@@ -335,243 +338,145 @@ class _EntryPreviewPageState extends State<EntryPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final dateText = DateFormat('yyyy-MM-dd HH:mm').format(_entry.eventAt);
-    final locationText = _entry.location.trim().isEmpty
-        ? tr(context, zh: '未设置', en: 'Not set')
-        : _entry.location;
-    final colors = Theme.of(context).colorScheme;
-
-    final heroAttachmentIndex = _entry.attachments.indexWhere(
-      (attachment) =>
-          attachment.isVisualImage &&
-          (attachment.path.isNotEmpty || attachment.thumbnailPath.isNotEmpty),
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final dateText = DateFormat(
+      isZh(context) ? 'yyyy年M月d日 EEEE  ·  HH:mm' : 'EEE, MMM d, y  ·  HH:mm',
+      isZh(context) ? 'zh_CN' : 'en_US',
+    ).format(_entry.eventAt);
+    final mood = parseMoodMeta(_entry.mood);
+    final weather = parseWeatherMeta(_entry.weather);
+    final location = _entry.location.trim();
+    final heroIndex = _entry.attachments.indexWhere(
+      (a) =>
+          a.isVisualImage && (a.path.isNotEmpty || a.thumbnailPath.isNotEmpty),
     );
-
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final size = wide ? 168.0 : 124.0;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr(context, zh: '日记详情', en: 'Entry Details')),
+        title: Text(tr(context, zh: '日记详情', en: 'Entry details')),
         actions: [
           IconButton(
             onPressed: _deleting ? null : _deleteEntry,
+            tooltip: tr(context, zh: '删除', en: 'Delete'),
             icon: _deleting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
+                ? const SizedBox.square(
+                    dimension: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.delete_outline),
-            tooltip: tr(context, zh: '删除', en: 'Delete'),
+                : Icon(LucideIcons.trash2, size: 20, color: c.error),
           ),
-          TextButton(
+          const SizedBox(width: 6),
+          FilledButton.tonal(
             onPressed: _deleting ? null : _editEntry,
             child: Text(tr(context, zh: '编辑', en: 'Edit')),
           ),
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isTablet = constraints.maxWidth >= 900;
-            final attachmentSize = isTablet ? 150.0 : 126.0;
-            final attachmentsSection = Card(
-              color: colors.surfaceContainerLow,
+        child: ContentWidth(
+          width: 820,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+            child: Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: _entry.attachments.isNotEmpty
-                    ? SizedBox(
-                        height: attachmentSize + 8,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemBuilder: (context, index) {
-                            final attachment = _buildAttachment(
-                              _entry.attachments[index],
-                              size: attachmentSize,
-                            );
-                            if (index == heroAttachmentIndex) {
-                              return Hero(
-                                tag: 'entry_hero_${_entry.id}',
-                                child: attachment,
-                              );
-                            }
-                            return attachment;
-                          },
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(width: 8),
-                          itemCount: _entry.attachments.length,
-                        ),
-                      )
-                    : Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          color: colors.surfaceContainerLowest,
-                        ),
-                        child: Text(
-                          tr(context, zh: '暂无附件', en: 'No attachments'),
-                        ),
-                      ),
-              ),
-            );
-            final moodMeta = parseMoodMeta(_entry.mood);
-            final weatherMeta = parseWeatherMeta(_entry.weather);
-
-            final metadataSection = Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (moodMeta.hasValue)
-                  Chip(
-                    avatar: Icon(moodMeta.icon, size: 18),
-                    label: Text(
-                      moodMeta.notes.isEmpty
-                          ? tr(context, zh: '心情', en: 'Mood')
-                          : moodMeta.notes,
+                padding: EdgeInsets.all(wide ? 36 : 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      dateText,
+                      style: t.textTheme.labelLarge!.copyWith(color: c.primary),
                     ),
-                  ),
-                if (weatherMeta.hasValue)
-                  Chip(
-                    avatar: Icon(weatherMeta.icon, size: 18),
-                    label: Text(
-                      weatherMeta.notes.isEmpty
-                          ? tr(context, zh: '天气', en: 'Weather')
-                          : weatherMeta.notes,
-                    ),
-                  ),
-                Chip(
-                  label: Text(
-                    tr(context, zh: '时间 $dateText', en: 'Time $dateText'),
-                  ),
-                ),
-                Chip(
-                  label: Text(
-                    tr(
-                      context,
-                      zh: '位置 $locationText',
-                      en: 'Location $locationText',
-                    ),
-                  ),
-                ),
-              ],
-            );
-
-            final contentSection = Card(
-              child: Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 180),
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                child: Builder(
-                  builder: (context) {
-                    final baseStyles = DefaultStyles.getInstance(context);
-                    final smallerStyles = DefaultStyles(
-                      h1: baseStyles.h1,
-                      h2: baseStyles.h2,
-                      h3: baseStyles.h3,
-                      h4: baseStyles.h4,
-                      h5: baseStyles.h5,
-                      h6: baseStyles.h6,
-                      paragraph: baseStyles.paragraph?.copyWith(
-                        style: baseStyles.paragraph!.style.copyWith(
-                          fontSize: 14,
-                        ),
+                    if (_entry.title.trim().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SelectableText(
+                        _entry.title,
+                        style: t.textTheme.headlineMedium,
                       ),
-                      lists: baseStyles.lists?.copyWith(
-                        style: baseStyles.lists!.style.copyWith(fontSize: 14),
-                      ),
-                      quote: baseStyles.quote?.copyWith(
-                        style: baseStyles.quote!.style.copyWith(fontSize: 14),
-                      ),
-                      code: baseStyles.code?.copyWith(
-                        style: baseStyles.code!.style.copyWith(fontSize: 14),
-                      ),
-                      indent: baseStyles.indent?.copyWith(
-                        style: baseStyles.indent!.style.copyWith(fontSize: 14),
-                      ),
-                      align: baseStyles.align?.copyWith(
-                        style: baseStyles.align!.style.copyWith(fontSize: 14),
-                      ),
-                      leading: baseStyles.leading?.copyWith(
-                        style: baseStyles.leading!.style.copyWith(fontSize: 14),
-                      ),
-                      placeHolder: baseStyles.placeHolder,
-                      bold: baseStyles.bold,
-                      subscript: baseStyles.subscript,
-                      superscript: baseStyles.superscript,
-                      italic: baseStyles.italic,
-                      small: baseStyles.small,
-                      underline: baseStyles.underline,
-                      strikeThrough: baseStyles.strikeThrough,
-                      inlineCode: baseStyles.inlineCode,
-                      link: baseStyles.link,
-                      color: baseStyles.color,
-                      sizeSmall: baseStyles.sizeSmall,
-                      sizeLarge: baseStyles.sizeLarge,
-                      sizeHuge: baseStyles.sizeHuge,
-                      lineHeightNormal: baseStyles.lineHeightNormal,
-                      lineHeightTight: baseStyles.lineHeightTight,
-                      lineHeightOneAndHalf: baseStyles.lineHeightOneAndHalf,
-                      lineHeightDouble: baseStyles.lineHeightDouble,
-                      palette: baseStyles.palette,
-                    );
-                    return QuillEditor.basic(
-                      controller: _previewController,
-                      focusNode: _previewFocusNode,
-                      scrollController: _previewScrollController,
-                      config: QuillEditorConfig(
-                        showCursor: false,
-                        padding: const EdgeInsets.all(4),
-                        customStyles: smallerStyles,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            );
-            final hasBodyText = _entry.plainText.trim().isNotEmpty;
-
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
-                  child: isTablet
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 4,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  attachmentsSection,
-                                  const SizedBox(height: 14),
-                                  metadataSection,
-                                ],
+                    ],
+                    if (mood.hasValue ||
+                        weather.hasValue ||
+                        location.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (mood.hasValue)
+                            Chip(
+                              avatar: Icon(mood.icon),
+                              label: Text(
+                                mood.notes.isEmpty
+                                    ? tr(context, zh: '心情', en: 'Mood')
+                                    : mood.notes,
                               ),
                             ),
-                            if (hasBodyText) ...[
-                              const SizedBox(width: 14),
-                              Expanded(flex: 6, child: contentSection),
-                            ],
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            attachmentsSection,
-                            const SizedBox(height: 14),
-                            metadataSection,
-                            if (hasBodyText) ...[
-                              const SizedBox(height: 14),
-                              contentSection,
-                            ],
-                          ],
+                          if (weather.hasValue)
+                            Chip(
+                              avatar: Icon(weather.icon),
+                              label: Text(
+                                weather.notes.isEmpty
+                                    ? tr(context, zh: '天气', en: 'Weather')
+                                    : weather.notes,
+                              ),
+                            ),
+                          if (location.isNotEmpty)
+                            Chip(
+                              avatar: const Icon(LucideIcons.mapPin),
+                              label: Text(
+                                location,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (_entry.attachments.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        height: size,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _entry.attachments.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (context, i) {
+                            final tile = _buildAttachment(
+                              _entry.attachments[i],
+                              size: size,
+                            );
+                            return i == heroIndex
+                                ? Hero(
+                                    tag: 'entry_hero_${_entry.id}',
+                                    child: tile,
+                                  )
+                                : tile;
+                          },
                         ),
+                      ),
+                    ],
+                    if (_entry.plainText.trim().isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 20),
+                      QuillEditor.basic(
+                        controller: _previewController,
+                        focusNode: _previewFocusNode,
+                        scrollController: _previewScrollController,
+                        config: QuillEditorConfig(
+                          scrollable: false,
+                          customStyles: diaryText(context),
+                          showCursor: false,
+                          padding: const EdgeInsets.only(bottom: 22),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
