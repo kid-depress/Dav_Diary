@@ -100,8 +100,8 @@ class _HomePageState extends State<HomePage> {
         : tr(context, zh: '搜索结果', en: 'Results');
     return LayoutBuilder(
       builder: (context, box) {
-        final padding = wide ? 32.0 : 18.0;
-        final gap = wide ? 18.0 : 12.0;
+        final padding = wide ? 16.0 : 8.0;
+        final gap = wide ? 10.0 : 6.0;
         final width = box.maxWidth - 2 * padding;
         final columns = width < 300 || list
             ? 1

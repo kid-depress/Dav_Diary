@@ -97,7 +97,7 @@ class EntryCard extends StatelessWidget {
                 : 6,
             overflow: TextOverflow.ellipsis,
             style: t.textTheme.bodyMedium!.copyWith(
-              fontSize: 15,
+              fontSize: 13,
               height: 1.55,
               color: title.isEmpty ? c.onSurface : c.onSurfaceVariant,
             ),

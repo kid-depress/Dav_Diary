@@ -321,6 +321,26 @@ void main() {
       expect(find.text('云同步'), findsOneWidget);
     });
   }
+  testWidgets('a 320-wide journal fits two columns or a full row', (
+    tester,
+  ) async {
+    setSize(tester, const Size(320, 640));
+    await tester.pumpWidget(demo(DemoState()));
+    await tester.pumpAndSettle();
+    final cards = find.byType(EntryCard);
+    final left = tester.getRect(cards.first);
+    final right = tester.getRect(cards.at(1));
+    expect(left.top, right.top);
+    expect(left.left, 8);
+    expect(right.right, 312);
+
+    await tester.tap(find.byTooltip('列表视图'));
+    await tester.pumpAndSettle();
+    final row = tester.getRect(cards.first);
+    expect(row.left, left.left);
+    expect(row.right, right.right);
+  });
+
   testWidgets('small windows and English dark mode', (tester) async {
     final state = DemoState()..locale = const Locale('en', 'US');
     setSize(tester, const Size(320, 490));

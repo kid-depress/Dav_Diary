@@ -6,7 +6,7 @@ DefaultStyles diaryText(BuildContext context) {
   final t = Theme.of(context);
   final body = t.textTheme.bodyLarge!.copyWith(
     color: t.colorScheme.onSurface,
-    fontSize: 17,
+    fontSize: 15,
     height: 1.7,
     letterSpacing: .1,
   );
